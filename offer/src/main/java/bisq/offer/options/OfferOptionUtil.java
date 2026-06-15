@@ -27,6 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -129,6 +130,42 @@ public class OfferOptionUtil {
         return DigestUtil.hash(ByteArrayUtils.concat(
                 accountPayload.serializeForHash(),
                 offerId.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    // The salted account ID and the salted account payload hash of an AccountOption depend on the offer ID. An offer
+    // with another ID needs AccountOptions which were created for that ID, otherwise the maker does not find the
+    // account when the offer is taken. Returns an empty Optional if an account of the given offer is not found or has
+    // another payload than the one which the offer commits to.
+    public static Optional<List<OfferOption>> createOfferOptionsForNewOfferId(Collection<? extends OfferOption> offerOptions,
+                                                                             Collection<Account<? extends PaymentMethod<?>, ?>> accounts,
+                                                                             String offerId,
+                                                                             String newOfferId) {
+        List<OfferOption> newOfferOptions = new ArrayList<>();
+        for (OfferOption offerOption : offerOptions) {
+            if (offerOption instanceof AccountOption accountOption) {
+                Set<Account<? extends PaymentMethod<?>, ?>> matchingAccounts = accounts.stream()
+                        .filter(account -> account.getPaymentMethod().equals(accountOption.getPaymentMethod()))
+                        .collect(Collectors.toSet());
+                Optional<Account<? extends PaymentMethod<?>, ?>> account = findAccountFromSaltedAccountId(matchingAccounts,
+                        accountOption.getSaltedAccountId(),
+                        offerId)
+                        .filter(candidate -> Arrays.equals(accountOption.getSaltedAccountPayloadHash(),
+                                createSaltedAccountPayloadHash(candidate.getAccountPayload(), offerId)));
+                if (account.isEmpty()) {
+                    return Optional.empty();
+                }
+                newOfferOptions.add(new AccountOption(accountOption.getPaymentMethod(),
+                        createdSaltedAccountId(account.get().getId(), newOfferId),
+                        accountOption.getCountryCode(),
+                        accountOption.getAcceptedCountryCodes(),
+                        accountOption.getBankId(),
+                        accountOption.getAcceptedBanks(),
+                        createSaltedAccountPayloadHash(account.get().getAccountPayload(), newOfferId)));
+            } else {
+                newOfferOptions.add(offerOption);
+            }
+        }
+        return Optional.of(newOfferOptions);
     }
 
     public static Optional<Account<? extends PaymentMethod<?>, ?>> findAccountFromSaltedAccountId(Set<Account<? extends PaymentMethod<?>, ?>> accounts,

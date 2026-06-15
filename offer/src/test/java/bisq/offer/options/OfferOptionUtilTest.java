@@ -17,8 +17,11 @@
 
 package bisq.offer.options;
 
+import bisq.account.accounts.Account;
 import bisq.account.accounts.AccountPayload;
 import bisq.account.payment_method.PaymentMethod;
+import bisq.account.payment_method.fiat.FiatPaymentMethod;
+import bisq.account.payment_method.fiat.FiatPaymentRail;
 import bisq.common.util.ByteArrayUtils;
 import bisq.security.DigestUtil;
 import com.google.protobuf.Message;
@@ -27,12 +30,16 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class OfferOptionUtilTest {
 
@@ -91,6 +98,90 @@ public class OfferOptionUtilTest {
                 offerId);
 
         assertFalse(Arrays.equals(first, second));
+    }
+
+    @Test
+    void createOfferOptionsForNewOfferIdCreatesAnAccountOptionWhichFindsTheAccountWithTheNewOfferId() {
+        FiatPaymentMethod sepa = FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.SEPA);
+        Account<? extends PaymentMethod<?>, ?> otherAccount = account("other-account-id", sepa, new byte[]{1});
+        Account<? extends PaymentMethod<?>, ?> offerAccount = account("offer-account-id", sepa, new byte[]{2});
+        Set<Account<? extends PaymentMethod<?>, ?>> accounts = Set.of(otherAccount, offerAccount);
+        AccountOption accountOption = accountOption(offerAccount, "offer-1");
+
+        List<OfferOption> newOfferOptions = OfferOptionUtil.createOfferOptionsForNewOfferId(
+                List.of(accountOption), accounts, "offer-1", "offer-2").orElseThrow();
+
+        assertEquals(1, newOfferOptions.size());
+        AccountOption newAccountOption = (AccountOption) newOfferOptions.get(0);
+        assertEquals(Optional.of(offerAccount), OfferOptionUtil.findAccountFromSaltedAccountId(
+                accounts, newAccountOption.getSaltedAccountId(), "offer-2"));
+        assertArrayEquals(OfferOptionUtil.createSaltedAccountPayloadHash(offerAccount.getAccountPayload(), "offer-2"),
+                newAccountOption.getSaltedAccountPayloadHash());
+    }
+
+    @Test
+    void createOfferOptionsForNewOfferIdKeepsTheOtherFieldsAndTheOtherOptions() {
+        FiatPaymentMethod sepa = FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.SEPA);
+        Account<? extends PaymentMethod<?>, ?> offerAccount = account("offer-account-id", sepa, new byte[]{2});
+        AccountOption accountOption = accountOption(offerAccount, "offer-1");
+        CollateralOption collateralOption = new CollateralOption(0.25, 0.25);
+
+        List<OfferOption> newOfferOptions = OfferOptionUtil.createOfferOptionsForNewOfferId(
+                List.of(accountOption, collateralOption), Set.of(offerAccount), "offer-1", "offer-2").orElseThrow();
+
+        assertEquals(2, newOfferOptions.size());
+        AccountOption newAccountOption = (AccountOption) newOfferOptions.get(0);
+        assertEquals(accountOption.getPaymentMethod(), newAccountOption.getPaymentMethod());
+        assertEquals(accountOption.getCountryCode(), newAccountOption.getCountryCode());
+        assertEquals(accountOption.getAcceptedCountryCodes(), newAccountOption.getAcceptedCountryCodes());
+        assertEquals(accountOption.getBankId(), newAccountOption.getBankId());
+        assertEquals(accountOption.getAcceptedBanks(), newAccountOption.getAcceptedBanks());
+        assertEquals(collateralOption, newOfferOptions.get(1));
+    }
+
+    @Test
+    void createOfferOptionsForNewOfferIdReturnsEmptyWhenTheAccountOfTheOfferIsNotFound() {
+        FiatPaymentMethod sepa = FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.SEPA);
+        Account<? extends PaymentMethod<?>, ?> removedAccount = account("removed-account-id", sepa, new byte[]{2});
+        Account<? extends PaymentMethod<?>, ?> otherAccount = account("other-account-id", sepa, new byte[]{1});
+        AccountOption accountOption = accountOption(removedAccount, "offer-1");
+
+        assertTrue(OfferOptionUtil.createOfferOptionsForNewOfferId(
+                List.of(accountOption, new CollateralOption(0.25, 0.25)), Set.of(otherAccount), "offer-1", "offer-2").isEmpty());
+    }
+
+    @Test
+    void createOfferOptionsForNewOfferIdReturnsEmptyWhenThePayloadOfTheAccountChanged() {
+        FiatPaymentMethod sepa = FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.SEPA);
+        Account<? extends PaymentMethod<?>, ?> accountOfTheOffer = account("offer-account-id", sepa, new byte[]{2});
+        Account<? extends PaymentMethod<?>, ?> accountWithOtherPayload = account("offer-account-id", sepa, new byte[]{3});
+        AccountOption accountOption = accountOption(accountOfTheOffer, "offer-1");
+
+        assertTrue(OfferOptionUtil.createOfferOptionsForNewOfferId(
+                List.of(accountOption), Set.of(accountWithOtherPayload), "offer-1", "offer-2").isEmpty());
+    }
+
+    private static AccountOption accountOption(Account<? extends PaymentMethod<?>, ?> account, String offerId) {
+        return new AccountOption(account.getPaymentMethod(),
+                OfferOptionUtil.createdSaltedAccountId(account.getId(), offerId),
+                Optional.of("DE"),
+                List.of("DE", "FR"),
+                Optional.of("bank-id"),
+                List.of("bank-1", "bank-2"),
+                OfferOptionUtil.createSaltedAccountPayloadHash(account.getAccountPayload(), offerId));
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Account<? extends PaymentMethod<?>, ?> account(String id,
+                                                                  PaymentMethod<?> paymentMethod,
+                                                                  byte[] serializedPayloadForHash) {
+        AccountPayload accountPayload = mock(AccountPayload.class);
+        when(accountPayload.serializeForHash()).thenReturn(serializedPayloadForHash);
+        Account account = mock(Account.class);
+        when(account.getId()).thenReturn(id);
+        when(account.getPaymentMethod()).thenReturn(paymentMethod);
+        when(account.getAccountPayload()).thenReturn(accountPayload);
+        return account;
     }
 
     private static final class TestAccountPayload extends AccountPayload<PaymentMethod<?>> {
