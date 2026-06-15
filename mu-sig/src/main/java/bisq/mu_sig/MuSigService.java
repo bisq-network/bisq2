@@ -234,6 +234,22 @@ public class MuSigService extends LifecycleService {
                 MuSigProtocol.VERSION);
     }
 
+    // Returns an empty Optional if the node cannot publish an offer for the maker of the given offer, or if a payment
+    // account of the given offer does not exist anymore or has changed.
+    public Optional<MuSigOffer> cloneOffer(MuSigOffer muSigOffer) {
+        checkArgument(isActivated());
+        // Like a new offer, the copy gets the network ID of the user profile of the maker. The dispute agents compare
+        // the maker network ID of a contract with the user profile. An offer is published with the active identity
+        // which has the network ID of the offer. The network ID of an identity changes when a transport is added, the
+        // one of the user profile does not, so we check that such an identity exists.
+        return userIdentityService.findUserIdentity(muSigOffer.getMakersUserProfileId())
+                .map(userIdentity -> userIdentity.getUserProfile().getNetworkId())
+                .filter(networkId -> identityService.findActiveIdentity(networkId).isPresent())
+                .flatMap(networkId -> muSigOfferService.cloneOffer(muSigOffer,
+                        networkId,
+                        accountService.getAccounts()));
+    }
+
     public CompletableFuture<BroadcastResult> publishOffer(MuSigOffer muSigOffer) throws UserProfileBannedException, RateLimitExceededException {
         checkArgument(isActivated());
         validateUserProfile(muSigOffer.getMakersUserProfileId());
