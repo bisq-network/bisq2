@@ -218,6 +218,7 @@ UI behavior:
 * The full trade range (e.g., **10 USD – 5,000 USD**) is shown as the slider range
 * A **restricted slider track** indicates the user-specific limit
 * Slider interaction is capped at that limit
+* The tooltips of the two displayed limits show the USD equivalents of the full trade range, not of the user-specific limit
 
 Additionally:
 
