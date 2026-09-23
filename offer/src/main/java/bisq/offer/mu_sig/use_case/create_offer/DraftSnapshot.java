@@ -32,8 +32,9 @@ import static com.google.common.base.Preconditions.checkNotNull;
 
 /**
  * An immutable, mutually consistent capture of the create-offer draft, taken in a single
- * synchronized read. The review step builds its display model and the offer from this record so
- * a concurrent market-price update cannot produce mixed values.
+ * synchronized read. The review step builds its display model from this record, and the offer
+ * parts of the handoff are built from it, so a concurrent market-price update cannot produce
+ * mixed values.
  */
 public record DraftSnapshot(Market market,
                             Direction displayDirection,
