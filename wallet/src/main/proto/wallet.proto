@@ -31,3 +31,8 @@ message ReceiveAddressEntry {
 message ReceiveAddressStore {
   repeated ReceiveAddressEntry receiveAddressEntries = 1;
 }
+
+message WalletStore {
+  // Set once this install created or opened a wallet on the daemon.
+  bool walletExists = 1;
+}
