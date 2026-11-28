@@ -1,0 +1,104 @@
+# Security policy, review tooling and domain specifications.
+/CODEOWNERS @HenrikJannsen @alvasw
+/.github/ @HenrikJannsen @alvasw
+/SECURITY.md @HenrikJannsen @alvasw
+/AGENTS.md @HenrikJannsen @alvasw
+/CLAUDE.md @HenrikJannsen @alvasw
+/.agents/ @HenrikJannsen @alvasw
+/.claude/ @HenrikJannsen @alvasw
+/.codex/ @HenrikJannsen @alvasw
+/.aiassistant/ @HenrikJannsen @alvasw
+/docs/specifications/ @HenrikJannsen @alvasw
+/docs/specs/ @HenrikJannsen @alvasw
+
+# Cryptography, identities, serialization, configuration and storage.
+/common/ @HenrikJannsen @alvasw
+/presentation/ @HenrikJannsen @alvasw
+/security/ @HenrikJannsen @alvasw
+/identity/ @HenrikJannsen @alvasw
+/persistence/ @HenrikJannsen @alvasw
+/application/ @HenrikJannsen @alvasw
+/java-se/ @HenrikJannsen @alvasw
+/os-specific/ @HenrikJannsen @alvasw
+logback.xml @HenrikJannsen @alvasw
+
+# Wallets, trades, disputes, reputation, privileged roles, chat and price feeds.
+/wallet/ @HenrikJannsen @alvasw
+/account/ @HenrikJannsen @alvasw
+/offer/ @HenrikJannsen @alvasw
+/contract/ @HenrikJannsen @alvasw
+/trade/ @HenrikJannsen @alvasw
+/bisq-easy/ @HenrikJannsen @alvasw
+/mu-sig/ @HenrikJannsen @alvasw
+/support/ @HenrikJannsen @alvasw
+/burningman/ @HenrikJannsen @alvasw
+/bonded-roles/ @HenrikJannsen @alvasw
+/user/ @HenrikJannsen @alvasw
+/chat/ @HenrikJannsen @alvasw
+/settings/ @HenrikJannsen @alvasw
+
+# Peer protocols, local APIs, notifications and service nodes.
+/network/ @HenrikJannsen @alvasw
+/api/ @HenrikJannsen @alvasw
+/notifications/ @HenrikJannsen @alvasw
+/desktop-automation/ @HenrikJannsen @alvasw
+/desktop-automation-contract/ @HenrikJannsen @alvasw
+/apps/api-app/ @HenrikJannsen @alvasw
+/apps/seed-node-app/ @HenrikJannsen @alvasw
+/apps/oracle-node-app/ @HenrikJannsen @alvasw
+/apps/node-monitor-web-app/ @HenrikJannsen @alvasw
+/apps/desktop/bi2p/ @HenrikJannsen @alvasw
+/apps/desktop/webcam-app/ @HenrikJannsen @alvasw
+/apps/desktop/desktop-ui-harness-app/ @HenrikJannsen @alvasw
+
+# Desktop actions involving funds, account secrets, disputes and network access.
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/content/wallet/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/content/user/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/content/reputation/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/content/bisq_easy/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/content/mu_sig/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/content/chat/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/content/support/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/content/authorized_role/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/content/settings/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/content/network/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/alert/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/MainController.java @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/main/TorSandboxNotice.java @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/components/overlay/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/components/controls/validator/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/common/utils/ClipboardUtil.java @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/overlay/onboarding/create_profile/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/overlay/onboarding/password/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/overlay/unreadable_store_files/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/overlay/restore/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/overlay/unlock/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/overlay/update/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/webcam/ @HenrikJannsen @alvasw
+/apps/desktop/desktop/src/*/java/bisq/desktop/common/Browser.java @HenrikJannsen @alvasw
+
+# Build inputs, submodules, launch scripts, deployment and test infrastructure.
+*.gradle @HenrikJannsen @alvasw
+*.gradle.kts @HenrikJannsen @alvasw
+gradle.properties @HenrikJannsen @alvasw
+/gradlew* @HenrikJannsen @alvasw
+/gradle/ @HenrikJannsen @alvasw
+/build-logic/ @HenrikJannsen @alvasw
+/platform/ @HenrikJannsen @alvasw
+/.gitmodules @HenrikJannsen @alvasw
+/tor @HenrikJannsen @alvasw
+/jitpack.yml @HenrikJannsen @alvasw
+/.gitattributes @HenrikJannsen @alvasw
+/.dockerignore @HenrikJannsen @alvasw
+/Makefile @HenrikJannsen @alvasw
+/scripts/ @HenrikJannsen @alvasw
+/tools/ @HenrikJannsen @alvasw
+/deployment/ @HenrikJannsen @alvasw
+/apps/e2e-tests/ @HenrikJannsen @alvasw
+
+# Installer packaging, signing keys and update verification.
+/apps/desktop/desktop-app/ @HenrikJannsen @alvasw
+/apps/desktop/desktop-app-launcher/ @HenrikJannsen @alvasw
+/evolution/ @HenrikJannsen @alvasw
+/docs/dev/java-runtime-packaging.md @HenrikJannsen @alvasw
+/docs/verify-download-files.md @HenrikJannsen @alvasw
