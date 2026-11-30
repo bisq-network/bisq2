@@ -58,6 +58,7 @@ import bisq.offer.price.spec.FloatPriceSpec;
 import bisq.offer.price.spec.MarketPriceSpec;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -1019,6 +1020,42 @@ public class TakeOfferUseCaseTest {
 
         assertFalse(useCase.getAmountService().isAmountValid());
         assertTrue(useCase.getHandoff().isEmpty());
+    }
+
+    @Test
+    public void userAmountInputAppliedFollowsTheLastInput() {
+        Account<?, ?> wiseAccount = accountFor(wiseMethod);
+        TakeOfferUseCase useCase = createUseCase(market -> List.of(wiseAccount));
+        MuSigOffer offer = validOffer();
+        applyRangeAmount(offer, 1000, 3000);
+        useCase.initialize(offer);
+        assertTrue(useCase.getAmountService().isUserAmountInputApplied());
+
+        useCase.setFixTradeAmountFromInputAmount(null);
+        assertFalse(useCase.getAmountService().isUserAmountInputApplied());
+
+        useCase.setFixTradeAmountFromInputAmount(usd(2000));
+        assertTrue(useCase.getAmountService().isUserAmountInputApplied());
+    }
+
+    @Test
+    public void sliderMoveAfterAClearedInputReportsTheInputAsAppliedAfterTheNewAmount() {
+        Account<?, ?> wiseAccount = accountFor(wiseMethod);
+        TakeOfferUseCase useCase = createUseCase(market -> List.of(wiseAccount));
+        MuSigOffer offer = validOffer();
+        applyRangeAmount(offer, 1000, 3000);
+        useCase.initialize(offer);
+        useCase.setFixTradeAmountFromInputAmount(null);
+        List<String> events = new ArrayList<>();
+        useCase.getAmountService().fixTradeAmountObservable().addObserver(amount -> events.add("amount"));
+        useCase.getAmountService().userAmountInputAppliedObservable().addObserver(applied -> events.add("applied=" + applied));
+        events.clear();
+
+        useCase.setFixTradeAmountFromSliderValue(0.75);
+
+        // A field that hides the amount while the input is not applied renders it on the final event.
+        assertEquals("applied=true", events.get(events.size() - 1));
+        assertTrue(events.indexOf("amount") < events.lastIndexOf("applied=true"));
     }
 
     @Test

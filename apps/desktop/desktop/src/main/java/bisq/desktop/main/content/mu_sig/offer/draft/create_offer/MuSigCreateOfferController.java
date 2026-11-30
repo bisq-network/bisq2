@@ -185,8 +185,8 @@ public class MuSigCreateOfferController extends NavigationController implements 
     }
 
     void onNext() {
-        // The Back and Close buttons are not focus traversable, so a click on them does not take the
-        // focus from an amount field; the field commits its edit when the focus leaves it.
+        // Not every way to this method takes the focus from an amount field first; the field commits
+        // its edit when the focus leaves it.
         KeyHandlerUtil.moveFocusOffTextInput(getView().getRoot());
         if (model.getSelectedChildTarget().get() == NavigationTarget.MU_SIG_CREATE_OFFER_REVIEW_OFFER) {
             muSigCreateOfferReviewController.publishOffer();
