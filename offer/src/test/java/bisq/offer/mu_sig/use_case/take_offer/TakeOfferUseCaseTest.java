@@ -1055,6 +1055,7 @@ public class TakeOfferUseCaseTest {
 
         // A field that hides the amount while the input is not applied renders it on the final event.
         assertEquals("applied=true", events.get(events.size() - 1));
+        assertTrue(events.contains("amount"));
         assertTrue(events.indexOf("amount") < events.lastIndexOf("applied=true"));
     }
 
