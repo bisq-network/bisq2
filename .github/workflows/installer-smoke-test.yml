@@ -191,8 +191,7 @@ jobs:
           EXPECTED_ARCH: ${{ matrix.arch }}
         run: |
           mount_point="$RUNNER_TEMP/bisq-dmg"
-          # The DMG shows the licence and asks to agree to it before it mounts
-          PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint "$mount_point" installers/Bisq2-*.dmg <<< Y
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount_point" installers/Bisq2-*.dmg
           cp -R "$mount_point/Bisq2.app" "$RUNNER_TEMP/"
           hdiutil detach "$mount_point"
           app="$RUNNER_TEMP/Bisq2.app/Contents/MacOS/Bisq2"

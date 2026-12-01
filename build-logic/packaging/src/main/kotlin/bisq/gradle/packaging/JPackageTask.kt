@@ -64,8 +64,7 @@ abstract class JPackageTask : DefaultTask() {
                     appVersion = appVersion.get(),
                     mainJarFileName = mainJarFile.asFile.get().name,
                     mainClassName = mainClassName.get(),
-                    jvmArgs = jvmArgs.get(),
-                    licenceFilePath = licenseFile.get().absolutePath
+                    jvmArgs = jvmArgs.get()
                 ),
 
                 packageFormatConfigs = getPackageFormatConfigs()
@@ -90,7 +89,7 @@ abstract class JPackageTask : DefaultTask() {
 
             OS.LINUX -> {
                 val resourcesPath = packagePath.resolve("linux")
-                LinuxPackages(resourcesPath, appName.get())
+                LinuxPackages(resourcesPath, appName.get(), licenseFile.get().toPath())
             }
         }
     }

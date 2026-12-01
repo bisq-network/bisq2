@@ -3,7 +3,11 @@ package bisq.gradle.packaging.jpackage.package_formats
 import java.nio.file.Path
 import java.util.*
 
-class LinuxPackages(private val resourcesPath: Path, private val appName: String) : JPackagePackageFormatConfigs {
+class LinuxPackages(
+        private val resourcesPath: Path,
+        private val appName: String,
+        private val licenseFilePath: Path
+) : JPackagePackageFormatConfigs {
     override val packageFormats = setOf(PackageFormat.DEB, PackageFormat.RPM)
 
     private val iconPath: String
@@ -25,6 +29,11 @@ class LinuxPackages(private val resourcesPath: Path, private val appName: String
 
                 "--linux-deb-maintainer",
                 "noreply@bisq.network",
+
+                // Installed as the licence of the package (the copyright file of the DEB). Not passed for the DMG and
+                // the Windows installer, which would show it as an agreement to accept.
+                "--license-file",
+                licenseFilePath.toAbsolutePath().toString(),
         )
 
         if (packageFormat == PackageFormat.DEB) {
