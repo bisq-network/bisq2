@@ -1,0 +1,444 @@
+name: Smoke Test Installers
+
+# Installs each installer of a Build Installers run, starts the application with a fresh data directory and waits
+# until Tor runs in its sandbox, the onion service is ready and the application reports that it is initialized. It
+# fails if the application exits or fails to initialize, if it is not ready within the timeout, or if the log has an
+# ERROR line other than those which the runner or the network cause (ignored_errors). On failure the logs are uploaded
+# and the run shows the reason.
+on:
+  workflow_dispatch:
+    inputs:
+      build-run-id:
+        description: 'ID of the Build Installers run whose installers are tested'
+        required: true
+        type: string
+      timeout-seconds:
+        description: 'Seconds the application gets to become ready (at most 1200)'
+        required: false
+        default: 600
+        type: number
+  workflow_call:
+    inputs:
+      # Empty: the installers of the calling run
+      build-run-id:
+        required: false
+        default: ''
+        type: string
+      timeout-seconds:
+        required: false
+        default: 600
+        type: number
+
+permissions:
+  contents: read
+  # Downloads the installers of another run
+  actions: read
+
+concurrency:
+  group: installer-smoke-test-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  smoke-test:
+    runs-on: ${{ matrix.os }}
+    # Longer than the EXE installation (10 min) and the largest readiness timeout (20 min) together, so that the wait
+    # ends first and the logs are uploaded
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux DEB
+            os: ubuntu-24.04
+            artifact: installers-linux-x86_64
+            package: deb
+          - name: Linux RPM
+            os: ubuntu-24.04
+            artifact: installers-linux-x86_64
+            package: rpm
+          - name: macOS Apple Silicon DMG
+            os: macos-15
+            artifact: installers-macos-aarch64
+            package: dmg
+            arch: arm64
+          - name: macOS Intel DMG
+            os: macos-15-intel
+            artifact: installers-macos-x86_64
+            package: dmg
+            arch: x86_64
+          - name: Windows EXE
+            os: windows-2025
+            artifact: installers-windows-x86_64
+            package: exe
+    name: ${{ matrix.name }} smoke test
+    env:
+      SMOKE_TEST_TIMEOUT_SECONDS: ${{ inputs.timeout-seconds }}
+      # The runners have no GPU
+      JAVA_TOOL_OPTIONS: -Dprism.order=sw
+    steps:
+      - name: Check readiness timeout
+        shell: bash
+        run: |
+          if ! [[ "$SMOKE_TEST_TIMEOUT_SECONDS" =~ ^[1-9][0-9]{0,3}$ ]] || [ "$SMOKE_TEST_TIMEOUT_SECONDS" -gt 1200 ]; then
+            echo "::error::The readiness timeout must be a whole number of seconds from 1 to 1200"
+            exit 1
+          fi
+
+      - name: Identify the installer build
+        if: inputs.build-run-id != ''
+        id: build-run
+        shell: bash
+        env:
+          BUILD_RUN_ID: ${{ inputs.build-run-id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "$BUILD_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::Expected a numeric installer build run ID"
+            exit 1
+          fi
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID") || {
+            echo "::error::Could not read run $BUILD_RUN_ID"; exit 1; }
+          # A matching artifact name and its own checksums do not identify the workflow that built it.
+          sha=$(jq -er '
+            select(.head_repository.full_name == env.GITHUB_REPOSITORY and .event == "workflow_dispatch")
+            | select(.path == ".github/workflows/installers.yml" or .path == ".github/workflows/installers-build-and-smoke-test.yml")
+            | .head_sha | select(test("^[0-9a-f]{40}$"))
+          ' <<< "$run") || { echo "::error::Run $BUILD_RUN_ID must be a manual installer build in $GITHUB_REPOSITORY"; exit 1; }
+          # The installer runs as root, and a job can save caches which later runs of its branch restore, on the
+          # default branch the runs of every branch. So we install only a build that ran on the branch of this run,
+          # so with its caches, of one of its commits.
+          if [[ "$(jq -r '.head_branch' <<< "$run")" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::Run $BUILD_RUN_ID did not run on $GITHUB_REF_NAME. Start the smoke test on the branch of that build."
+            exit 1
+          fi
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$GITHUB_SHA" | jq -er '.status') || {
+            echo "::error::Could not compare $sha with $GITHUB_SHA"; exit 1; }
+          if [[ "$status" != "ahead" && "$status" != "identical" ]]; then
+            echo "::error::Run $BUILD_RUN_ID built $sha, which is not in the history of $GITHUB_REF_NAME"
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Download installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}-${{ steps.build-run.outputs.sha || github.sha }}
+          path: installers
+          github-token: ${{ inputs.build-run-id != '' && github.token || '' }}
+          run-id: ${{ inputs.build-run-id || github.run_id }}
+
+      - name: Verify installer checksums
+        shell: bash
+        env:
+          CHECKSUMS: SHA256SUMS-${{ matrix.artifact }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke-test-logs"
+          cd installers
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum -c "$CHECKSUMS"
+          else
+            shasum -a 256 -c "$CHECKSUMS"
+          fi
+
+      # The scripts of the packages add the menu entry with xdg-desktop-menu, which fails without the menu directories
+      # of a desktop system. The runner has no desktop.
+      - name: Create the menu directories of a desktop system
+        if: runner.os == 'Linux'
+        shell: bash
+        run: sudo mkdir -p /usr/share/applications /usr/share/desktop-directories
+
+      - name: Install DEB
+        if: matrix.package == 'deb'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgtk-3-0t64 ./installers/bisq2_*.deb
+          app="$(dpkg -L bisq2 | grep '/bin/Bisq2$' || true)"
+          if [ ! -x "$app" ]; then
+            echo "::error::The DEB installed no executable bin/Bisq2"
+            exit 1
+          fi
+          echo "BISQ_APP=$app" >> "$GITHUB_ENV"
+
+      # Ubuntu installs the RPM without its dependencies. This tests the content of the package, not its dependencies
+      # on a Red Hat based system.
+      - name: Install RPM
+        if: matrix.package == 'rpm'
+        shell: bash
+        run: |
+          sudo apt-get update
+          # xdg-utils is the one package which the RPM requires. rpm --nodeps installs none of the libraries which the
+          # JavaFX libraries load, so libxtst6 is installed here instead of relying on the runner image to have it.
+          sudo apt-get install -y --no-install-recommends rpm xvfb xauth libgtk-3-0t64 xdg-utils libxtst6
+          # rpm only warns and exits with 0 when a script of the package fails
+          sudo rpm -i --nodeps installers/bisq2-*.rpm 2>&1 | tee "$RUNNER_TEMP/smoke-test-logs/install.log"
+          if grep -q 'scriptlet failed' "$RUNNER_TEMP/smoke-test-logs/install.log"; then
+            echo "::error::A script of the RPM failed"
+            exit 1
+          fi
+          # With sudo, as for the installation: on Ubuntu each user has an RPM database in the home directory
+          app="$(sudo rpm -ql bisq2 | grep '/bin/Bisq2$' || true)"
+          if [ ! -x "$app" ]; then
+            echo "::error::The RPM installed no executable bin/Bisq2"
+            exit 1
+          fi
+          echo "BISQ_APP=$app" >> "$GITHUB_ENV"
+
+      - name: Install DMG
+        if: matrix.package == 'dmg'
+        shell: bash
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          mount_point="$RUNNER_TEMP/bisq-dmg"
+          # The DMG shows the licence and asks to agree to it before it mounts
+          PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint "$mount_point" installers/Bisq2-*.dmg <<< Y
+          cp -R "$mount_point/Bisq2.app" "$RUNNER_TEMP/"
+          hdiutil detach "$mount_point"
+          app="$RUNNER_TEMP/Bisq2.app/Contents/MacOS/Bisq2"
+          if [ ! -x "$app" ]; then
+            echo "::error::The DMG has no executable Bisq2.app/Contents/MacOS/Bisq2"
+            exit 1
+          fi
+          # The DMG name has no architecture, and an Apple Silicon Mac also runs an Intel build through Rosetta
+          libjvm=$(find "$RUNNER_TEMP/Bisq2.app/Contents" -name libjvm.dylib -print -quit)
+          if [ -z "$libjvm" ]; then
+            echo "::error::The DMG has no Java runtime"
+            exit 1
+          fi
+          for binary in "$app" "$libjvm"; do
+            arch=$(lipo -archs "$binary")
+            if [ "$arch" != "$EXPECTED_ARCH" ]; then
+              echo "::error::${binary#"$RUNNER_TEMP/"} is built for $arch instead of $EXPECTED_ARCH"
+              exit 1
+            fi
+          done
+          echo "BISQ_APP=$app" >> "$GITHUB_ENV"
+
+      # A silent installation needs no window. If the installer waits for input, the step timeout ends it.
+      - name: Install EXE
+        if: matrix.package == 'exe'
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $installer = Get-ChildItem installers -Filter *.exe | Select-Object -First 1
+          $installLog = Join-Path $env:RUNNER_TEMP "smoke-test-logs\install.log"
+          $process = Start-Process -FilePath $installer.FullName `
+            -ArgumentList '/quiet', '/norestart', '/l*v', "`"$installLog`"" -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            Write-Output "::error::The installer exited with code $($process.ExitCode)"
+            exit 1
+          }
+          $app = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Filter Bisq2.exe -Recurse -Depth 2 `
+            -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($null -eq $app) {
+            Write-Output "::error::The installer did not install Bisq2.exe"
+            exit 1
+          }
+          "BISQ_APP=$($app.FullName)" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
+
+      # One step starts Bisq, waits and stops it, so that no process has to outlive its step. On Windows the runner
+      # ends the processes which a step leaves behind if they hold its output streams.
+      - name: Start Bisq and wait until Tor and the application are ready
+        shell: bash
+        env:
+          JOB_NAME: ${{ matrix.name }}
+        run: |
+          temp_dir="$RUNNER_TEMP"
+          app="$BISQ_APP"
+          data_dir="$RUNNER_TEMP/bisq-data"
+          if [ "$RUNNER_OS" = Windows ]; then
+            # Git Bash starts the application by its POSIX path and passes the Windows path of the data directory
+            temp_dir="$(cygpath -u "$RUNNER_TEMP")"
+            app="$(cygpath -u "$BISQ_APP")"
+            data_dir="$(cygpath -w "$data_dir")"
+          fi
+          log="$temp_dir/bisq-data/bisq.log"
+          launcher_log="$temp_dir/smoke-test-logs/stdout.log"
+          # Tor runs in its sandbox, the onion service is ready and the application is initialized
+          markers=(
+            'Tor runs in the level '
+            'Tor onion service ready.'
+            'New state APP_INITIALIZED'
+          )
+          failure_marker='New state FAILED'
+          # ERROR lines which the runner or the network cause, not the installer
+          ignored_errors=(
+            # The runner has no sound device for the silent sound which prevents the standby mode
+            '] ERROR b.d.c.s.SoundPlayer: playSound failed; disabling standby prevention until reinitialized java.lang.IllegalArgumentException: No line matching interface '
+          )
+          ignored_args=()
+          for pattern in "${ignored_errors[@]}"; do
+            ignored_args+=(-e "$pattern")
+          done
+
+          stop_bisq() {
+            if [ "$RUNNER_OS" = Windows ]; then
+              # Tor is stopped as well, in case it outlives the application
+              powershell -NoProfile -Command 'Stop-Process -Name Bisq2, tor -Force -ErrorAction SilentlyContinue' || true
+            else
+              # Matches the application (on Linux started by xvfb-run) and Tor, whose torrc is in the data directory
+              app_pattern="$data_dir"
+              pkill -TERM -f -- "$app_pattern" || true
+              for _ in $(seq 1 20); do
+                pgrep -f -- "$app_pattern" >/dev/null || break
+                sleep 1
+              done
+              pkill -KILL -f -- "$app_pattern" || true
+            fi
+          }
+
+          fail() {
+            echo "::error::$1"
+            {
+              echo "### ${JOB_NAME}: failed"
+              echo
+              echo "$1"
+              if [ -n "${2:-}" ]; then
+                echo
+                echo '```'
+                echo "$2"
+                echo '```'
+              fi
+              ignored_summary
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+
+          ignored_summary() {
+            if [ -n "$ignored" ]; then
+              echo
+              echo "Ignored ERROR lines, which the runner or the network cause: $(grep -c '' <<< "$ignored")"
+              echo
+              echo '```'
+              head -n 5 <<< "$ignored"
+              echo '```'
+            fi
+          }
+
+          # Output of the launcher, which shows why a start failed before the log was set up
+          launcher_output() {
+            if [ -s "$launcher_log" ]; then
+              echo "--- last lines of $(basename "$launcher_log")"
+              tail -n 20 "$launcher_log"
+            fi
+          }
+
+          failure_details() {
+            if [ -n "$missing" ]; then
+              echo "--- missing log lines"
+              echo "$missing"
+            fi
+            if [ -n "$errors" ]; then
+              echo "--- first ERROR lines"
+              head -n 20 <<< "$errors"
+            fi
+            if [ "$state" != ready ]; then
+              launcher_output
+            fi
+          }
+
+          missing_markers() {
+            for marker in "${markers[@]}"; do
+              if ! grep -qF -- "$marker" "$log" 2>/dev/null; then
+                echo "$marker"
+              fi
+            done
+          }
+
+          launcher=()
+          if [ "$RUNNER_OS" = Linux ]; then
+            launcher=(xvfb-run -a)
+          fi
+          "${launcher[@]}" "$app" --data-dir="$data_dir" > "$launcher_log" 2>&1 &
+          pid=$!
+          trap stop_bisq EXIT
+
+          # An ERROR line does not end the wait, so that the result also shows whether Bisq becomes ready
+          start=$SECONDS
+          state=ready
+          while true; do
+            missing="$(missing_markers)"
+            if ! kill -0 "$pid" 2>/dev/null; then
+              state=exited
+              break
+            fi
+            if grep -qF -- "$failure_marker" "$log" 2>/dev/null; then
+              state=failed
+              break
+            fi
+            if [ -z "$missing" ]; then
+              break
+            fi
+            if [ $((SECONDS - start)) -ge "$SMOKE_TEST_TIMEOUT_SECONDS" ]; then
+              state=timeout
+              break
+            fi
+            sleep 5
+          done
+          elapsed=$((SECONDS - start))
+          # Read after the markers, so that it covers each line written before the last marker
+          all_errors="$(grep -F -- '] ERROR ' "$log" 2>/dev/null || true)"
+          if [ ${#ignored_args[@]} -gt 0 ]; then
+            errors="$(grep -vF "${ignored_args[@]}" <<< "$all_errors" || true)"
+            ignored="$(grep -F "${ignored_args[@]}" <<< "$all_errors" || true)"
+          else
+            errors="$all_errors"
+            ignored=""
+          fi
+
+          reason=""
+          if [ "$state" = exited ]; then
+            reason="Bisq exited during startup."
+          elif [ "$state" = failed ]; then
+            reason="Bisq failed to initialize."
+          elif [ "$state" = timeout ]; then
+            reason="Bisq was not ready after ${SMOKE_TEST_TIMEOUT_SECONDS} s."
+          fi
+          if [ -n "$missing" ]; then
+            reason="${reason:+$reason }Missing log lines: $(paste -sd ';' - <<< "$missing")."
+          fi
+          if [ -n "$errors" ]; then
+            reason="${reason:+$reason }The log of Bisq has ERROR lines. First: $(head -n 1 <<< "$errors")"
+          fi
+          if [ -n "$reason" ]; then
+            fail "$reason" "$(failure_details)"
+          fi
+
+          echo "Bisq was ready after ${elapsed} s"
+          {
+            echo "### ${JOB_NAME}: passed"
+            echo
+            echo "Ready after ${elapsed} s."
+            echo
+            echo '```'
+            grep -F -e 'Tor runs in the level ' "$log" | head -n 5
+            echo '```'
+            ignored_summary
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Only log files: the data directory also holds the private keys of the profile and of the onion service.
+      - name: Collect logs
+        if: failure()
+        shell: bash
+        run: |
+          temp_dir="$RUNNER_TEMP"
+          if command -v cygpath >/dev/null 2>&1; then
+            temp_dir="$(cygpath -u "$RUNNER_TEMP")"
+          fi
+          if [ -d "$temp_dir/bisq-data" ]; then
+            (cd "$temp_dir/bisq-data" && find . -type f -name '*.log*' -print0 | \
+              while IFS= read -r -d '' file; do
+                mkdir -p "$temp_dir/smoke-test-logs/data-dir/$(dirname "$file")"
+                cp "$file" "$temp_dir/smoke-test-logs/data-dir/$file"
+              done)
+          fi
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-test-logs-${{ matrix.artifact }}-${{ matrix.package }}-${{ github.sha }}
+          path: ${{ runner.temp }}/smoke-test-logs
+          if-no-files-found: warn
+          retention-days: 5
