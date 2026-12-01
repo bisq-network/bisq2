@@ -32,7 +32,7 @@ class ReceiveAddressStoreTest {
     private static final ReceiveAddressEntry ENTRY_WITHOUT_NOTE =
             new ReceiveAddressEntry("bcrt1p4gg0902yvu5qvtdke4qsk2x99up0s332r05532xcph78gvhywhhqe8vc8c", 1790000001000L, Optional.empty());
 
-    // A store as persisted before the receive address messages moved out of wallet.proto.
+    // A store as persisted while the receive address messages shared wallet.proto with the daemon contract.
     private static final String PERSISTED_STORE_HEX =
             "0a2e747970652e676f6f676c65617069732e636f6d2f77616c6c65742e526563656976654164647265737353746f7265" +
             "128b010a490a406263727431703467673039303279767535717674646b653471736b3278393975703073333332723035" +

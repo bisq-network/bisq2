@@ -3,7 +3,8 @@
 Bisq has no Bitcoin wallet of its own. The wallet belongs to the daemon `musigd`, and Bisq is a client of the
 wallet service of the daemon. The wire contract of that service is the file
 [`bmp_wallet.proto`](https://github.com/bisq-network/bisq-musig/blob/main/rpc/src/main/proto/bmp_wallet.proto) of the
-daemon. Bisq holds a copy of the file. A change of the contract is made in the daemon first and then copied.
+daemon. Bisq holds a copy of the file under the same name. A change of the contract is made in the daemon first
+and then copied.
 
 This specification defines the rules which Bisq follows as a client. They do not apply to the stand-in which
 replaces the daemon for work on the screens.
