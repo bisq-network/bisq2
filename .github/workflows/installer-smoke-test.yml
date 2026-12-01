@@ -263,10 +263,7 @@ jobs:
           )
           failure_marker='New state FAILED'
           # ERROR lines which the runner or the network cause, not the installer
-          ignored_errors=(
-            # The runner has no sound device for the silent sound which prevents the standby mode
-            '] ERROR b.d.c.s.SoundPlayer: playSound failed; disabling standby prevention until reinitialized java.lang.IllegalArgumentException: No line matching interface '
-          )
+          ignored_errors=()
           ignored_args=()
           for pattern in "${ignored_errors[@]}"; do
             ignored_args+=(-e "$pattern")
