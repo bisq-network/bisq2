@@ -35,7 +35,7 @@ class ReleaseBinariesTaskFactory(private val project: Project) {
                        "bisq-1.9.15-1.x86_64.rpm" -> "Bisq-64bit-1.9.15.rpm"
 
                Bisq 2: "bisq2_2.0.4-1_amd64.deb"  -> "Bisq-2.0.4.deb"
-                       "Bisq2-2.0.4.dmg"         -> "Bisq-2.0.4.dmg"
+                       "Bisq2-x86_64-2.0.4.dmg"  -> "Bisq-x86_64-2.0.4.dmg"
                        "Bisq2-2.0.4.exe"         -> "Bisq-2.0.4.exe"
                        "bisq2-2.0.4-1.x86_64.rpm" -> "Bisq-2.0.4.rpm" */
             rename { fileName: String ->
@@ -50,8 +50,8 @@ class ReleaseBinariesTaskFactory(private val project: Project) {
                 val platform = getPlatform()
                 val platformName = platform.platformName
                 when (platform) {
-                    Platform.MACOS_X86_64 -> canonicalFileName.replaceFirst("Bisq-", "Bisq-x86_64-")
-                    Platform.MACOS_ARM_64 -> canonicalFileName.replaceFirst("Bisq-", "Bisq-aarch64-")
+                    // The DMG name has the architecture from the jpackage step (PackageFactory)
+                    Platform.MACOS_X86_64, Platform.MACOS_ARM_64 -> canonicalFileName
                     else -> "$fileWithoutExtension-$platformName$fileExtension"
                 }
             }

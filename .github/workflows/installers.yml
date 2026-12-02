@@ -30,11 +30,11 @@ jobs:
           - name: macOS Apple Silicon DMG
             os: macos-15
             artifact: installers-macos-aarch64
-            installers: 'Bisq2-*.dmg'
+            installers: 'Bisq2-aarch64-*.dmg'
           - name: macOS Intel DMG
             os: macos-15-intel
             artifact: installers-macos-x86_64
-            installers: 'Bisq2-*.dmg'
+            installers: 'Bisq2-x86_64-*.dmg'
           - name: Windows EXE and MSI
             os: windows-2025
             artifact: installers-windows-x86_64

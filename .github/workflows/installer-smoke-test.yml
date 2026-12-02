@@ -200,7 +200,8 @@ jobs:
             echo "::error::The DMG has no executable Bisq2.app/Contents/MacOS/Bisq2"
             exit 1
           fi
-          # The DMG name has no architecture, and an Apple Silicon Mac also runs an Intel build through Rosetta
+          # The architecture in the DMG name comes from the build machine, and an Apple Silicon Mac also runs an Intel
+          # build through Rosetta
           libjvm=$(find "$RUNNER_TEMP/Bisq2.app/Contents" -name libjvm.dylib -print -quit)
           if [ -z "$libjvm" ]; then
             echo "::error::The DMG has no Java runtime"
