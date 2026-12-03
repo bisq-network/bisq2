@@ -19,13 +19,13 @@ package bisq.bi2p.common.standby;
 
 import bisq.common.file.FileMutatorUtils;
 import bisq.common.threading.ExecutorFactory;
+import com.google.common.annotations.VisibleForTesting;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.annotation.Nullable;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.DataLine;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.SourceDataLine;
 import java.io.IOException;
@@ -101,14 +101,24 @@ class SoundPlayer implements PreventStandbyMode {
                     }
                 }
             }
+        } catch (LineUnavailableException e) {
+            log.warn("Bisq cannot prevent standby because no compatible audio output is available. {}", e.getMessage());
+            shutdown();
         } catch (Exception e) {
             log.error("playSound failed; disabling standby prevention until reinitialized", e);
             shutdown();
         }
     }
 
-    private static SourceDataLine getSourceDataLine(AudioFormat audioFormat) throws LineUnavailableException {
-        DataLine.Info dataLineInfo = new DataLine.Info(SourceDataLine.class, audioFormat);
-        return (SourceDataLine) AudioSystem.getLine(dataLineInfo);
+    @VisibleForTesting
+    static SourceDataLine getSourceDataLine(AudioFormat audioFormat) throws LineUnavailableException {
+        try {
+            return AudioSystem.getSourceDataLine(audioFormat);
+        } catch (IllegalArgumentException e) {
+            // Java Sound uses IllegalArgumentException when no mixer supports the requested format.
+            LineUnavailableException unavailable = new LineUnavailableException(e.getMessage());
+            unavailable.initCause(e);
+            throw unavailable;
+        }
     }
 }
