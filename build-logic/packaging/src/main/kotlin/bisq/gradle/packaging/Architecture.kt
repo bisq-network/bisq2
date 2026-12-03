@@ -2,9 +2,9 @@ package bisq.gradle.packaging
 
 import java.util.*
 
-enum class Architecture(val architectureName: String) {
-    X86_64("x86_64"),
-    ARM_64("arm64"),
+enum class Architecture(val architectureName: String, val installerClassifier: String) {
+    X86_64("x86_64", "x86_64"),
+    ARM_64("arm64", "aarch64"),
 }
 
 fun getArchitecture(): Architecture {

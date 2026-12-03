@@ -1,7 +1,9 @@
 package bisq.gradle.packaging.jpackage
 
 import bisq.gradle.packaging.OS
+import bisq.gradle.packaging.getArchitecture
 import bisq.gradle.packaging.getOS
+import bisq.gradle.packaging.jpackage.package_formats.PackageFormat
 import org.gradle.api.GradleException
 import java.io.File
 import java.nio.file.Files
@@ -67,8 +69,24 @@ class PackageFactory(private val jPackagePath: Path, private val jPackageConfig:
             arguments.addAll(filetypeAndCustomCommands.second)
 
             val logFile = runJPackage(filetypeAndCustomCommands.first, arguments)
-            checkPackageFileCreated(filetypeAndCustomCommands.first, logFile)
+            val packageFile = checkPackageFileCreated(filetypeAndCustomCommands.first, logFile)
+            if (filetypeAndCustomCommands.first == PackageFormat.DMG.fileExtension) {
+                addArchitectureToDmgName(packageFile)
+            }
         }
+    }
+
+    // A DMG contains the build of one architecture, so its name says which. The release assets carry the same
+    // architecture names (copyReleaseBinaries).
+    private fun addArchitectureToDmgName(dmgFile: File) {
+        val appConfig = jPackageConfig.appConfig
+        val expectedName = "${appConfig.name}-${appConfig.appVersion}.dmg"
+        if (dmgFile.name != expectedName) {
+            throw GradleException("Expected jpackage to create $expectedName, but it created ${dmgFile.name}")
+        }
+        val classifier = getArchitecture().installerClassifier
+        val targetPath = dmgFile.toPath().resolveSibling("${appConfig.name}-$classifier-${appConfig.appVersion}.dmg")
+        Files.move(dmgFile.toPath(), targetPath)
     }
 
     private fun createNormalizedAppImage(): Path {
@@ -149,13 +167,14 @@ class PackageFactory(private val jPackagePath: Path, private val jPackageConfig:
         }
     }
 
-    private fun checkPackageFileCreated(fileExtension: String, logFile: File) {
+    private fun checkPackageFileCreated(fileExtension: String, logFile: File): File {
         val packageFiles = findPackageFiles(fileExtension)
         if (packageFiles.size != 1) {
             throw GradleException("jpackage exited with 0, but ${jPackageConfig.outputDirPath} contains " +
                     "${packageFiles.size} $fileExtension packages instead of one: ${packageFiles.joinToString(", ")}. " +
                     "Its output is in $logFile.")
         }
+        return packageFiles.single()
     }
 
     private fun deletePackageFiles(fileExtension: String) {
