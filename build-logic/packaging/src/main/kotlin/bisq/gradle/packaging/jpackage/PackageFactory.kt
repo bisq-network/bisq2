@@ -197,7 +197,6 @@ class PackageFactory(private val jPackagePath: Path, private val jPackageConfig:
                     "--description" to "A decentralized bitcoin exchange network.",
                     "--copyright" to "Copyright © 2013-${Year.now()} - The Bisq developers",
                     "--vendor" to "Bisq",
-                    "--license-file" to appConfig.licenceFilePath,
                     "--app-version" to appConfig.appVersion
             )
 
