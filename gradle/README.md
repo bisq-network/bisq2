@@ -79,6 +79,7 @@ the YAML 1.2 rules that GitHub uses, rejects duplicate keys and reports:
   into the script text before it runs. Pass it through `env`.
 - a `gradle/actions/setup-gradle` step without `validate-wrappers: true`
 - a step whose `with` is not a map, or whose input names contain an expression
+- a workflow file which is not valid YAML or not a mapping. A duplicate key is not valid.
 
 `contribution-notice.yml`, `sync_for_mobile_to_main.yml` and `sync_transifex.yml` have an entry in `reviewedWorkflows`.
 Every change of these files fails the task and prints the new digest. Review the jobs and permissions of the changed
