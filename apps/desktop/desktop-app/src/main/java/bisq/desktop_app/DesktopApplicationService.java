@@ -30,6 +30,7 @@ import bisq.bonded_roles.release.AppType;
 import bisq.bonded_roles.security_manager.alert.AlertNotificationsService;
 import bisq.burningman.BurningmanService;
 import bisq.chat.ChatService;
+import bisq.common.application.DevMode;
 import bisq.common.observable.Observable;
 import bisq.common.observable.Pin;
 import bisq.common.platform.OS;
@@ -125,7 +126,7 @@ public class DesktopApplicationService extends JavaSeApplicationService {
 
         securityService = new SecurityService(persistenceService, SecurityService.Config.from(getConfig("security")));
 
-        var walletCfg = WalletService.Config.from(getConfig("wallet"));
+        var walletCfg = WalletService.Config.from(getConfig("wallet"), DevMode.isDevMode());
         if (!walletCfg.isEnabled()) {
             walletService = Optional.empty();
         } else if (walletCfg.isMock()) {

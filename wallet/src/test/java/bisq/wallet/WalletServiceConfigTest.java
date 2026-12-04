@@ -29,7 +29,7 @@ class WalletServiceConfigTest {
     @Test
     void mockIsOffWhenTheKeyIsAbsent() {
         WalletService.Config config = WalletService.Config.from(ConfigFactory.parseString(
-                "enabled=true, host=\"127.0.0.1\", port=50051"));
+                "enabled=true, host=\"127.0.0.1\", port=50051"), true);
 
         assertTrue(config.isEnabled());
         assertEquals("127.0.0.1", config.getHost());
@@ -40,40 +40,54 @@ class WalletServiceConfigTest {
     @Test
     void aRemoteHostIsRefusedWhileTheConnectionIsPlaintext() {
         assertThrows(IllegalArgumentException.class, () -> WalletService.Config.from(ConfigFactory.parseString(
-                "enabled=true, host=\"10.0.0.5\", port=50051")));
+                "enabled=true, host=\"10.0.0.5\", port=50051"), true));
         assertThrows(IllegalArgumentException.class, () -> WalletService.Config.from(ConfigFactory.parseString(
-                "enabled=true, host=\"wallet.example.org\", port=50051")));
+                "enabled=true, host=\"wallet.example.org\", port=50051"), true));
     }
 
     @Test
     void loopbackHostsAreAccepted() {
         for (String host : new String[]{"127.0.0.1", "127.1.2.3", "localhost", "LOCALHOST", "::1", "0:0:0:0:0:0:0:1"}) {
             assertEquals(host, WalletService.Config.from(ConfigFactory.parseString(
-                    "enabled=true, host=\"" + host + "\", port=50051")).getHost());
+                    "enabled=true, host=\"" + host + "\", port=50051"), true).getHost());
         }
     }
 
     @Test
     void aPaddedLoopbackHostIsAcceptedAndStoredWithoutThePadding() {
         assertEquals("127.0.0.1", WalletService.Config.from(ConfigFactory.parseString(
-                "enabled=true, host=\" 127.0.0.1 \", port=50051")).getHost());
+                "enabled=true, host=\" 127.0.0.1 \", port=50051"), true).getHost());
         assertEquals("localhost", WalletService.Config.from(ConfigFactory.parseString(
-                "enabled=true, host=\"localhost \", port=50051")).getHost());
+                "enabled=true, host=\"localhost \", port=50051"), true).getHost());
     }
 
     @Test
     void theMockAndADisabledWalletAcceptAnyHost() {
         assertTrue(WalletService.Config.from(ConfigFactory.parseString(
-                "enabled=true, host=\"10.0.0.5\", port=50051, mock=true")).isMock());
+                "enabled=true, host=\"10.0.0.5\", port=50051, mock=true"), true).isMock());
         assertFalse(WalletService.Config.from(ConfigFactory.parseString(
-                "enabled=false, host=\"10.0.0.5\", port=50051")).isEnabled());
+                "enabled=false, host=\"10.0.0.5\", port=50051"), true).isEnabled());
     }
 
     @Test
-    void mockCanBeSwitchedOn() {
+    void mockCanBeSwitchedOnInDevMode() {
         WalletService.Config config = WalletService.Config.from(ConfigFactory.parseString(
-                "enabled=true, host=\"127.0.0.1\", port=50051, mock=true"));
+                "enabled=true, host=\"127.0.0.1\", port=50051, mock=true"), true);
 
         assertTrue(config.isMock());
+    }
+
+    @Test
+    void mockIsIgnoredOutsideDevMode() {
+        WalletService.Config config = WalletService.Config.from(ConfigFactory.parseString(
+                "enabled=true, host=\"127.0.0.1\", port=50051, mock=true"), false);
+
+        assertFalse(config.isMock());
+    }
+
+    @Test
+    void outsideDevModeTheHostRuleAppliesAlthoughMockIsSet() {
+        assertThrows(IllegalArgumentException.class, () -> WalletService.Config.from(ConfigFactory.parseString(
+                "enabled=true, host=\"10.0.0.5\", port=50051, mock=true"), false));
     }
 }

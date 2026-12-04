@@ -112,12 +112,18 @@ public class WalletService implements Service {
                     || (InetAddresses.isInetAddress(host) && InetAddresses.forString(host).isLoopbackAddress());
         }
 
-        public static Config from(com.typesafe.config.Config config) {
+        public static Config from(com.typesafe.config.Config config, boolean isDevMode) {
+            boolean mockRequested = config.hasPath("mock") && config.getBoolean("mock");
+            // A release build must always talk to the real daemon: the mock shows a fake balance and fake transaction ids
+            boolean mock = mockRequested && isDevMode;
+            if (mockRequested && !isDevMode) {
+                log.warn("application.wallet.mock is ignored outside of developer mode");
+            }
             return new Config(
                     config.getBoolean("enabled"),
                     config.getString("host"),
                     config.getInt("port"),
-                    config.hasPath("mock") && config.getBoolean("mock")
+                    mock
             );
         }
     }
