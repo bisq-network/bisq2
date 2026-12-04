@@ -86,9 +86,11 @@ jobs:
 
       - name: Check if the commit is in the main branch
         id: check_commit
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           git fetch origin main
-          if git merge-base --is-ancestor ${{ github.event.workflow_run.head_sha }} origin/main; then
+          if git merge-base --is-ancestor "$HEAD_SHA" origin/main; then
             echo "commit_in_main=true" >> $GITHUB_OUTPUT
           else
             echo "commit_in_main=false" >> $GITHUB_OUTPUT
@@ -110,13 +112,16 @@ jobs:
       - name: Calculate push commands
         id: calculate-pushes
         if: steps.check_commit.outputs.commit_in_main == 'true'
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BATCH_SCRIPT_AVAILABLE: ${{ steps.check_batch_script.outputs.batch_script_available }}
         run: |
           set -euo pipefail
 
           echo "Finding changed files..."
           # We compare the merge commit with its first parent to get the list of files.
           # Note: This is reliable for standard PR merges but may not handle octopus merges.
-          CHANGED_FILES=$(git diff --name-only ${{ github.event.workflow_run.head_sha }}~1 ${{ github.event.workflow_run.head_sha }})
+          CHANGED_FILES=$(git diff --name-only "${HEAD_SHA}~1" "$HEAD_SHA")
           echo "Files changed in the merge:"
           echo "$CHANGED_FILES"
 
@@ -216,7 +221,7 @@ jobs:
               echo "::notice::Resources mapping: $resources_json"
 
               # Check if batch script is available before using it
-              if [ "${{ steps.check_batch_script.outputs.batch_script_available }}" == "true" ]; then
+              if [ "$BATCH_SCRIPT_AVAILABLE" == "true" ]; then
                 # Call Python script with resources mapping for complete JSON generation
                 # This eliminates all bash JSON manipulation and deduplicates resources properly
                 batch_matrix=$(python3 scripts/generate_transifex_batches.py \
