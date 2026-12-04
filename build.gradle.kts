@@ -1572,6 +1572,8 @@ tasks.register("verifyGithubActionsSecurity") {
     }
 }
 
+apply(from = "gradle/github-workflow-policy.gradle")
+
 tasks.register("verifyDockerJavaVersion") {
     group = "verification"
     description = "Verifies Docker images use Amazon Corretto of the Java feature version of the build, pinned by digest."

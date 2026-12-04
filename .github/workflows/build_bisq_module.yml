@@ -77,3 +77,12 @@ jobs:
                   if element.tag in {"failure", "error", "system-out", "system-err"}:
                       print(element.text or "", flush=True)
           PYTHON
+
+      # The build runs the workflow policy on the workflow files. This test shows that the policy also rejects bad
+      # workflows.
+      - name: Test the workflow policy
+        if: ${{ !cancelled() && steps.build_composite.outcome == 'success' }}
+        shell: bash
+        run: |
+          python=$(command -v python3 || command -v python)
+          "$python" gradle/tests/github_workflow_policy_test.py

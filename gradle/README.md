@@ -58,6 +58,49 @@ the build and runtime images must meet the minimum Java version. The current ind
 Amazon rebuilds the tags, so the digest of a tag changes over time. Dependabot proposes the digest of the newest build.
 The index digest of a tag is the `Docker-Content-Digest` header of the registry manifest request for that tag.
 
+## GitHub Actions Workflow Verification
+
+`verifyGithubActionsSecurity` (part of the root `check`) checks every `*.yml` and `*.yaml` file in `.github/workflows`
+in two passes. The second pass runs only when the first finds nothing, so rerun the task after each fix.
+
+The first pass, in `build.gradle.kts`, reads each file line by line. It requires actions pinned to a full commit SHA
+with a version comment, fixed runner labels which no repository variable provides, `persist-credentials: false` for
+`actions/checkout`, and the Java setup described [above](#build-jdk).
+
+The second pass, in `gradle/github-workflow-policy.gradle`, parses each file as YAML. It reads booleans and nulls by
+the YAML 1.2 rules that GitHub uses, rejects duplicate keys and reports:
+
+- a workflow without top-level `permissions`. Only presence is checked, not the values.
+- a trigger other than `push`, `pull_request`, `schedule`, `workflow_dispatch` and `workflow_call`, unless the SHA-256
+  of the file with LF line endings matches its entry in `reviewedWorkflows`. Such events, for example
+  `pull_request_target`, `workflow_run` or `issues`, run in the context of the base repository, and outside
+  contributors can cause them.
+- an expression (`${{`) in a `run` step or in the `script` input of `actions/github-script`. GitHub inserts the value
+  into the script text before it runs. Pass it through `env`.
+- a `gradle/actions/setup-gradle` step without `validate-wrappers: true`
+- a step whose `with` is not a map, or whose input names contain an expression
+- a workflow file which is not valid YAML or not a mapping. A duplicate key is not valid.
+
+`contribution-notice.yml`, `sync_for_mobile_to_main.yml` and `sync_transifex.yml` have an entry in `reviewedWorkflows`.
+Every change of these files fails the task and prints the new digest, as long as the file has such a trigger. Review
+the jobs and permissions of the changed workflow before updating its digest in the same change. The digest does not
+block a change; it makes the change show up a second time in the diff.
+
+The script and its test come from Bisq 1. Keep them in sync. Apart from the entries of `reviewedWorkflows` they differ
+in these points, until Bisq 1 has them too:
+
+- Action names are compared independent of the locale of the machine.
+- A workflow file which is not valid YAML or not a mapping is reported with its name.
+- The test runs Gradle without `--offline`, and covers the two points above and a duplicate key.
+
+`gradle/tests/github_workflow_policy_test.py` tests the second pass. It runs the policy in a temporary Gradle project
+on the current workflows, which must pass, and on invalid workflows, which must fail with the expected messages. CI
+runs it after the build. Run it after a change of the policy:
+
+```bash
+python3 gradle/tests/github_workflow_policy_test.py
+```
+
 ## Dependency Verification
 
 Bisq 2 uses Gradle dependency verification with:
