@@ -82,12 +82,16 @@ the YAML 1.2 rules that GitHub uses, rejects duplicate keys and reports:
 - a workflow file which is not valid YAML or not a mapping. A duplicate key is not valid.
 
 `contribution-notice.yml`, `sync_for_mobile_to_main.yml` and `sync_transifex.yml` have an entry in `reviewedWorkflows`.
-Every change of these files fails the task and prints the new digest. Review the jobs and permissions of the changed
-workflow before updating its digest in the same change. The digest does not block a change; it makes the change show
-up a second time in the diff.
+Every change of these files fails the task and prints the new digest, as long as the file has such a trigger. Review
+the jobs and permissions of the changed workflow before updating its digest in the same change. The digest does not
+block a change; it makes the change show up a second time in the diff.
 
-The script and its test are the same as in Bisq 1, apart from two points: the entries of `reviewedWorkflows`, and the
-test here runs Gradle without `--offline`. Keep them in sync.
+The script and its test come from Bisq 1. Keep them in sync. Apart from the entries of `reviewedWorkflows` they differ
+in these points, until Bisq 1 has them too:
+
+- Action names are compared independent of the locale of the machine.
+- A workflow file which is not valid YAML or not a mapping is reported with its name.
+- The test runs Gradle without `--offline`, and covers the two points above and a duplicate key.
 
 `gradle/tests/github_workflow_policy_test.py` tests the second pass. It runs the policy in a temporary Gradle project
 on the current workflows, which must pass, and on invalid workflows, which must fail with the expected messages. CI
