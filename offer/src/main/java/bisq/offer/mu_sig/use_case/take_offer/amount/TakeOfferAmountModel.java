@@ -36,6 +36,7 @@ public class TakeOfferAmountModel implements TakeOfferAmountReadOnlyModel {
     protected final Observable<MonetaryRange> inputAmountLimits = new Observable<>();
     protected final Observable<Double> fixAmountSliderValue = new Observable<>(0d);
     protected final Observable<Boolean> amountValid = new Observable<>(true);
+    protected final Observable<Boolean> userAmountInputApplied = new Observable<>(true);
     // Bumped after every constraints recomputation, also when every published projection stays
     // equal (equal values are suppressed by the observables) or the recomputation fails; UI
     // state derived from the full constraints (e.g. per-method admissibility) observes this.
@@ -222,6 +223,24 @@ public class TakeOfferAmountModel implements TakeOfferAmountReadOnlyModel {
         return Boolean.TRUE.equals(amountValid.get());
     }
 
+    /* --------------------------------------------------------------------- */
+    // userAmountInputApplied
+    /* --------------------------------------------------------------------- */
+
+    void setUserAmountInputApplied(boolean userAmountInputApplied) {
+        this.userAmountInputApplied.set(userAmountInputApplied);
+    }
+
+    @Override
+    public ReadOnlyObservable<Boolean> userAmountInputAppliedObservable() {
+        return userAmountInputApplied;
+    }
+
+    @Override
+    public boolean isUserAmountInputApplied() {
+        return Boolean.TRUE.equals(userAmountInputApplied.get());
+    }
+
     void reset() {
         amountSpec = null;
         useBaseCurrencyForAmountInput.set(false);
@@ -233,5 +252,6 @@ public class TakeOfferAmountModel implements TakeOfferAmountReadOnlyModel {
         inputAmountLimits.set(null);
         fixAmountSliderValue.set(0d);
         amountValid.set(true);
+        userAmountInputApplied.set(true);
     }
 }

@@ -78,6 +78,10 @@ public class TakeOfferAmountService {
         model.setAmountValid(amountValid);
     }
 
+    public void setUserAmountInputApplied(boolean userAmountInputApplied) {
+        model.setUserAmountInputApplied(userAmountInputApplied);
+    }
+
     public void reset() {
         model.reset();
     }
