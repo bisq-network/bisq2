@@ -85,12 +85,12 @@ Every change of these files fails the task and prints the new digest. Review the
 workflow before updating its digest in the same change. The digest does not block a change; it makes the change show
 up a second time in the diff.
 
-The script and its test are the same as in Bisq 1, apart from the entries of `reviewedWorkflows`. Keep them in sync.
+The script and its test are the same as in Bisq 1, apart from two points: the entries of `reviewedWorkflows`, and the
+test here runs Gradle without `--offline`. Keep them in sync.
 
 `gradle/tests/github_workflow_policy_test.py` tests the second pass. It runs the policy in a temporary Gradle project
 on the current workflows, which must pass, and on invalid workflows, which must fail with the expected messages. CI
-runs it after the build. It runs Gradle with `--offline`, so the Gradle cache must hold the Gradle distribution and
-SnakeYAML. Running `./gradlew verifyGithubActionsSecurity` once provides both. Run it after a change of the policy:
+runs it after the build. Run it after a change of the policy:
 
 ```bash
 python3 gradle/tests/github_workflow_policy_test.py
