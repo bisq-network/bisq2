@@ -51,6 +51,8 @@ import bisq.account.accounts.fiat.ImpsAccount;
 import bisq.account.accounts.fiat.ImpsAccountPayload;
 import bisq.account.accounts.fiat.InteracETransferAccount;
 import bisq.account.accounts.fiat.InteracETransferAccountPayload;
+import bisq.account.accounts.fiat.MbWayAccount;
+import bisq.account.accounts.fiat.MbWayAccountPayload;
 import bisq.account.accounts.fiat.MercadoPagoAccount;
 import bisq.account.accounts.fiat.MercadoPagoAccountPayload;
 import bisq.account.accounts.fiat.MoneseAccount;
@@ -130,6 +132,7 @@ import bisq.desktop.main.content.user.accounts.fiat_accounts.create.summary.deta
 import bisq.desktop.main.content.user.accounts.fiat_accounts.create.summary.details.HalCashAccountDetailsGridPane;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.create.summary.details.ImpsAccountDetailsGridPane;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.create.summary.details.InteracETransferAccountDetailsGridPane;
+import bisq.desktop.main.content.user.accounts.fiat_accounts.create.summary.details.MbWayAccountDetailsGridPane;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.create.summary.details.MercadoPagoAccountDetailsGridPane;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.create.summary.details.MoneseAccountDetailsGridPane;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.create.summary.details.MoneyBeamAccountDetailsGridPane;
@@ -298,6 +301,8 @@ public class PaymentSummaryController implements Controller {
                     new PerfectMoneyAccountDetailsGridPane((PerfectMoneyAccountPayload) accountPayload, fiatPaymentRail);
             case PIN_4 ->
                     new Pin4AccountDetailsGridPane((Pin4AccountPayload) accountPayload, fiatPaymentRail);
+            case MB_WAY ->
+                    new MbWayAccountDetailsGridPane((MbWayAccountPayload) accountPayload, fiatPaymentRail);
             case PIX -> new PixAccountDetailsGridPane((PixAccountPayload) accountPayload, fiatPaymentRail);
             case PROMPT_PAY ->
                     new PromptPayAccountDetailsGridPane((PromptPayAccountPayload) accountPayload, fiatPaymentRail);
@@ -523,6 +528,14 @@ public class PaymentSummaryController implements Controller {
                                 System.currentTimeMillis(),
                                 accountName,
                                 (Pin4AccountPayload) model.getAccountPayload(),
+                                keyPair,
+                                keyType,
+                                accountOrigin);
+                case MB_WAY ->
+                        new MbWayAccount(StringUtils.createUid(),
+                                System.currentTimeMillis(),
+                                accountName,
+                                (MbWayAccountPayload) model.getAccountPayload(),
                                 keyPair,
                                 keyType,
                                 accountOrigin);

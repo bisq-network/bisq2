@@ -517,6 +517,7 @@ public class FiatPaymentRailUtil {
                 Map.entry(FiatPaymentRail.PERFECT_MONEY, 2),
                 Map.entry(FiatPaymentRail.ADVANCED_CASH, 2),
                 Map.entry(FiatPaymentRail.PIN_4, 1), // not in bisq 1, polish version of halcash
+                Map.entry(FiatPaymentRail.MB_WAY, 1), // not in bisq 1, portuguese mobile payments
                 Map.entry(FiatPaymentRail.ALI_PAY, 1),
                 Map.entry(FiatPaymentRail.WECHAT_PAY, 1),
                 Map.entry(FiatPaymentRail.SATISPAY, 1),

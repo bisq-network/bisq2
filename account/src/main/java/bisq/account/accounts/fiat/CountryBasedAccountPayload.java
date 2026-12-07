@@ -81,6 +81,7 @@ public abstract class CountryBasedAccountPayload extends AccountPayload<FiatPaym
                 case INTERACETRANSFERACCOUNTPAYLOAD -> InteracETransferAccountPayload.fromProto(proto);
                 case HALCASHACCOUNTPAYLOAD -> HalCashAccountPayload.fromProto(proto);
                 case PIN4ACCOUNTPAYLOAD -> Pin4AccountPayload.fromProto(proto);
+                case MBWAYACCOUNTPAYLOAD -> MbWayAccountPayload.fromProto(proto);
                 case FASTERPAYMENTSACCOUNTPAYLOAD -> FasterPaymentsAccountPayload.fromProto(proto);
                 case SBPACCOUNTPAYLOAD -> SbpAccountPayload.fromProto(proto);
                 case IMPSACCOUNTPAYLOAD -> ImpsAccountPayload.fromProto(proto);

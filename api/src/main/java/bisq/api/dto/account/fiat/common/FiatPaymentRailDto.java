@@ -26,6 +26,7 @@ public enum FiatPaymentRailDto implements PaymentRailDto {
     HAL_CASH,
     IMPS,
     INTERAC_E_TRANSFER,
+    MB_WAY,
     MERCADO_PAGO,
     MONESE,
     MONEY_BEAM,
