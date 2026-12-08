@@ -189,6 +189,7 @@ message CountryBasedAccountPayload {
     WeChatPayAccountPayload weChatPayAccountPayload = 44;
     WiseUsdAccountPayload wiseUsdAccountPayload = 45;
     ZelleAccountPayload zelleAccountPayload = 46;
+    MbWayAccountPayload mbWayAccountPayload = 47;
   }
 }
 message BankAccountPayload {
@@ -336,6 +337,9 @@ message PerfectMoneyAccountPayload {
   string accountNr = 2;
 }
 message Pin4AccountPayload {
+  string mobileNr = 1;
+}
+message MbWayAccountPayload {
   string mobileNr = 1;
 }
 message PixAccountPayload {
@@ -500,6 +504,7 @@ message CountryBasedAccount {
     WeChatPayAccount weChatPayAccount = 44;
     WiseUsdAccount wiseUsdAccount = 45;
     ZelleAccount zelleAccount = 46;
+    MbWayAccount mbWayAccount = 47;
   }
 }
 message BankAccount {
@@ -572,6 +577,8 @@ message PayseraAccount {
 message PerfectMoneyAccount {
 }
 message Pin4Account {
+}
+message MbWayAccount {
 }
 message PixAccount {
 }
