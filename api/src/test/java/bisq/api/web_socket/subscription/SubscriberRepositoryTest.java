@@ -177,7 +177,7 @@ class SubscriberRepositoryTest {
 
         addToRepo(repo, request("r1", Topic.ALERT_NOTIFICATIONS, "DESKTOP"), ws);
         addToRepo(repo, request("r2", Topic.ALERT_NOTIFICATIONS, "MOBILE_CLIENT"), ws);
-        Subscriber other = addToRepo(repo, request("r3", Topic.ALERT_NOTIFICATIONS, "DESKTOP"), mock(WebSocket.class));
+        Subscriber other = addToRepo(repo, request("r1", Topic.ALERT_NOTIFICATIONS, "DESKTOP"), mock(WebSocket.class));
 
         repo.onConnectionClosed(ws);
 

@@ -21,34 +21,65 @@ import lombok.extern.slf4j.Slf4j;
 import org.glassfish.grizzly.websockets.WebSocket;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 
 @Slf4j
 public class SubscriberRepository {
     private final Map<SubscriptionSpecifier, Set<Subscriber>> subscribersBySpecifier = new HashMap<>();
+    // A queued request keeps its socket alive until it has finished. Once both are gone the
+    // repository no longer needs to remember that the connection was closed.
+    private final Set<WebSocket> closedSockets = Collections.newSetFromMap(new WeakHashMap<>());
     private final Object lock = new Object();
 
     public void onConnectionClosed(WebSocket webSocket) {
-        findSubscribers(webSocket).forEach(this::remove);
+        synchronized (lock) {
+            closedSockets.add(webSocket);
+            subscribersBySpecifier.values().removeIf(subscribers -> {
+                subscribers.removeIf(subscriber -> subscriber.getWebSocket().equals(webSocket));
+                return subscribers.isEmpty();
+            });
+        }
+    }
+
+    boolean isConnectionClosed(WebSocket webSocket) {
+        synchronized (lock) {
+            return closedSockets.contains(webSocket);
+        }
     }
 
     public Subscriber add(SubscriptionRequest request, Optional<String> canonicalParameter, WebSocket webSocket) {
-        Topic topic = request.getTopic();
-        Subscriber subscriber = new Subscriber(topic, canonicalParameter, request.getRequestId(), webSocket);
+        return addIfOpen(request, canonicalParameter, webSocket)
+                .orElseThrow(() -> new IllegalStateException("WebSocket subscription after close"));
+    }
+
+    Optional<Subscriber> addIfOpen(SubscriptionRequest request, Optional<String> canonicalParameter, WebSocket webSocket) {
         synchronized (lock) {
+            if (closedSockets.contains(webSocket)) {
+                return Optional.empty();
+            }
+            Topic topic = request.getTopic();
+            Subscriber subscriber = new Subscriber(topic, canonicalParameter, request.getRequestId(), webSocket);
             subscribersBySpecifier.computeIfAbsent(new SubscriptionSpecifier(topic, canonicalParameter), k -> new HashSet<>())
                     .add(subscriber);
+            return Optional.of(subscriber);
         }
-        return subscriber;
     }
 
     public void remove(Subscriber subscriber) {
-        remove(subscriber.getTopic(), subscriber.getSubscriberId());
+        SubscriptionSpecifier specifier = new SubscriptionSpecifier(subscriber.getTopic(), subscriber.getParameter());
+        synchronized (lock) {
+            subscribersBySpecifier.computeIfPresent(specifier, (key, subscribers) -> {
+                subscribers.remove(subscriber);
+                return subscribers.isEmpty() ? null : subscribers;
+            });
+        }
     }
 
     public void remove(Topic topic, String subscriberId) {
