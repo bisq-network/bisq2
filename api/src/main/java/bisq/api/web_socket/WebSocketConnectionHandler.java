@@ -119,7 +119,7 @@ public class WebSocketConnectionHandler extends WebSocketApplication implements 
     @Override
     public void onClose(WebSocket webSocket, DataFrame frame) {
         super.onClose(webSocket, frame);
-        subscriptionService.onConnectionClosed(webSocket);
+        clearSubscriptions(webSocket);
         log.info("Client disconnected: {}", webSocket);
         updateWebsocketClients();
     }
@@ -139,7 +139,11 @@ public class WebSocketConnectionHandler extends WebSocketApplication implements 
         log.debug("Received a message of length {}", message.length());
         CompletableFuture.runAsync(() -> {
             if (subscriptionService.canHandle(message)) {
-                subscriptionService.onMessage(message, webSocket);
+                synchronized (webSocket) {
+                    if (getWebSockets().contains(webSocket)) {
+                        subscriptionService.onMessage(message, webSocket);
+                    }
+                }
             } else if (webSocketRestApiService.canHandle(message)) {
                 webSocketRestApiService.onMessage(message, webSocket);
             } else {
@@ -182,7 +186,7 @@ public class WebSocketConnectionHandler extends WebSocketApplication implements 
                 // socket stayed alive. Normally the close triggers onClose which does the same,
                 // which is exactly why a failing close would otherwise leave them streaming.
                 // Idempotent, so the onClose after a successful close is harmless.
-                subscriptionService.onConnectionClosed(webSocket);
+                clearSubscriptions(webSocket);
             }
         });
         updateWebsocketClients();
@@ -215,10 +219,18 @@ public class WebSocketConnectionHandler extends WebSocketApplication implements 
             } catch (Exception e) {
                 log.warn("Could not close the WebSocket of an ended session", e);
             } finally {
-                subscriptionService.onConnectionClosed(webSocket);
+                clearSubscriptions(webSocket);
             }
         });
         updateWebsocketClients();
+    }
+
+    private void clearSubscriptions(WebSocket webSocket) {
+        // The socket has already been deregistered. Wait for any subscription that observed it
+        // registered to finish before clearing its entries. Later requests skip registration.
+        synchronized (webSocket) {
+            subscriptionService.onConnectionClosed(webSocket);
+        }
     }
 
     private void closeQuietly(WebSocket webSocket) {

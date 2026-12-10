@@ -28,6 +28,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -256,6 +258,32 @@ class WebSocketConnectionHandlerTest {
         verify(subscriptionService, after(500).never()).canHandle(anyString());
         verify(subscriptionService, never()).onMessage(anyString(), any());
         verify(webSocketRestApiService, never()).onMessage(anyString(), any());
+    }
+
+    @Test
+    void queuedSubscriptionIsSkippedAfterSessionCleanup() throws InterruptedException {
+        DefaultWebSocket socket = connectWithSession("live-client", "session");
+        CountDownLatch dispatched = new CountDownLatch(1);
+        CountDownLatch resume = new CountDownLatch(1);
+        when(subscriptionService.canHandle("subscribe")).thenAnswer(invocation -> {
+            dispatched.countDown();
+            resume.await();
+            return true;
+        });
+
+        handler.onMessage(socket, "subscribe");
+        try {
+            assertTrue(dispatched.await(5, TimeUnit.SECONDS));
+            validSessionIds.clear();
+            handler.disconnectEndedSessions();
+            verify(subscriptionService).onConnectionClosed(socket);
+        } finally {
+            resume.countDown();
+        }
+
+        handler.executor.shutdown();
+        assertTrue(handler.executor.awaitTermination(5, TimeUnit.SECONDS));
+        verify(subscriptionService, never()).onMessage("subscribe", socket);
     }
 
     @Test
