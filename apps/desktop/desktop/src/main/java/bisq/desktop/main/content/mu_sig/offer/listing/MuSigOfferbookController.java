@@ -36,6 +36,7 @@ import bisq.desktop.common.threading.UIThread;
 import bisq.desktop.common.view.Controller;
 import bisq.desktop.common.view.Navigation;
 import bisq.desktop.components.overlay.Popup;
+import bisq.desktop.main.content.mu_sig.offer.MuSigOfferCopyFlow;
 import bisq.desktop.main.content.mu_sig.offer.MuSigOfferListItem;
 import bisq.desktop.main.content.mu_sig.offer.draft.create_offer.MuSigCreateOfferController;
 import bisq.desktop.main.content.mu_sig.offer.offer_details.MuSigOfferDetailsController;
@@ -75,6 +76,7 @@ public class MuSigOfferbookController implements Controller {
     private final MuSigOfferbookView view;
     private final MuSigOfferbookModel model;
     private final MuSigService muSigService;
+    private final MuSigOfferCopyFlow muSigOfferCopyFlow;
     private final MarketPriceService marketPriceService;
     private final UserProfileService userProfileService;
     private final SettingsService settingsService;
@@ -91,6 +93,7 @@ public class MuSigOfferbookController implements Controller {
 
     public MuSigOfferbookController(ServiceProvider serviceProvider) {
         muSigService = serviceProvider.getMuSigService();
+        muSigOfferCopyFlow = new MuSigOfferCopyFlow(muSigService);
         marketPriceService = serviceProvider.getBondedRolesService().getMarketPriceService();
         userProfileService = serviceProvider.getUserService().getUserProfileService();
         identityService = serviceProvider.getIdentityService();
@@ -377,11 +380,7 @@ public class MuSigOfferbookController implements Controller {
     }
 
     void onCopyOffer(MuSigOffer muSigOffer) {
-        new Popup().information(Res.get("muSig.offer.listing.copyOffer.confirmation"))
-                .actionButtonText(Res.get("confirmation.yes"))
-                .onAction(() -> doCopyOffer(muSigOffer))
-                .closeButtonText(Res.get("confirmation.no"))
-                .show();
+        muSigOfferCopyFlow.confirmAndCopy(muSigOffer, copy -> muSigService.getSelectedMuSigOffer().set(copy));
     }
 
     void onSortMarkets(MuSigMarketSortType marketSortType) {
@@ -487,31 +486,6 @@ public class MuSigOfferbookController implements Controller {
         } catch (RateLimitExceededException e) {
             UIThread.run(() -> {
                 new Popup().warning(Res.get("muSig.offer.listing.rateLimitsExceeded.removeOffer.warning")).show();
-            });
-        }
-    }
-
-    private void doCopyOffer(MuSigOffer muSigOffer) {
-        try {
-            Optional<MuSigOffer> clonedOffer = muSigService.cloneOffer(muSigOffer);
-            if (clonedOffer.isEmpty()) {
-                new Popup().warning(Res.get("muSig.offer.listing.copyOffer.notPossible.warning")).show();
-                return;
-            }
-            muSigService.publishOffer(clonedOffer.get()).whenComplete((result, throwable) -> {
-                if (throwable == null) {
-                    UIThread.run(() -> muSigService.getSelectedMuSigOffer().set(clonedOffer.get()));
-                } else {
-                    log.error("Publishing the copied offer failed", throwable);
-                }
-            });
-        } catch (UserProfileBannedException e) {
-            UIThread.run(() -> {
-                // We do not inform banned users about being banned
-            });
-        } catch (RateLimitExceededException e) {
-            UIThread.run(() -> {
-                new Popup().warning(Res.get("muSig.offer.create.rateLimitsExceeded.publish.warning")).show();
             });
         }
     }

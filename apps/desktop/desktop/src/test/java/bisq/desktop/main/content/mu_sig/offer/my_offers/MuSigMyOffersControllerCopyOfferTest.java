@@ -21,7 +21,6 @@ import bisq.common.observable.Observable;
 import bisq.desktop.ServiceProvider;
 import bisq.desktop.components.overlay.Popup;
 import bisq.desktop.testutil.JavaFxToolkitExtension;
-import bisq.i18n.Res;
 import bisq.mu_sig.MuSigService;
 import bisq.network.p2p.services.data.BroadcastResult;
 import bisq.offer.mu_sig.MuSigOffer;
@@ -32,21 +31,19 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.MockedConstruction;
 import org.testfx.util.WaitForAsyncUtils;
 
-import java.util.Optional;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+// The copy flow itself is covered by MuSigOfferCopyFlowTest.
 @ExtendWith(JavaFxToolkitExtension.class)
 class MuSigMyOffersControllerCopyOfferTest {
     private final Observable<MuSigOffer> selectedMuSigOffer = new Observable<>();
@@ -65,61 +62,25 @@ class MuSigMyOffersControllerCopyOfferTest {
         JavaFxToolkitExtension.runOnFxThread(() -> controller = new MuSigMyOffersController(serviceProvider));
     }
 
-    // Only the offerbook reads the shared selection. Set from here it would change the market of the offerbook at the
+    // Only the offerbook reads the selected offer. Set from here it would change the market of the offerbook at the
     // next visit.
     @Test
-    void copyIsPublishedAndTheSharedSelectionIsLeftAsItIs() throws Exception {
-        CompletableFuture<BroadcastResult> publication = new CompletableFuture<>();
-        when(muSigService.cloneOffer(offer)).thenReturn(Optional.of(copy));
-        when(muSigService.publishOffer(copy)).thenReturn(publication);
+    void selectedOfferIsLeftAsItIsWhenTheCopyWasPublished() throws Exception {
+        when(muSigService.cloneOffer(offer)).thenReturn(copy);
+        when(muSigService.publishOffer(copy))
+                .thenReturn(CompletableFuture.completedFuture(new BroadcastResult(List.of(new CompletableFuture<>()))));
 
-        confirmCopyOffer();
+        // The mocked construction applies to the thread which registers it, so the test calls the controller in its
+        // own thread.
+        try (MockedConstruction<Popup> popups = mockConstruction(Popup.class, withSettings().defaultAnswer(RETURNS_SELF))) {
+            controller.onCopyOffer(offer);
+            ArgumentCaptor<Runnable> action = ArgumentCaptor.forClass(Runnable.class);
+            verify(popups.constructed().get(0)).onAction(action.capture());
+            action.getValue().run();
+        }
+        WaitForAsyncUtils.waitForFxEvents();
 
         verify(muSigService).publishOffer(copy);
-        publication.complete(mock(BroadcastResult.class));
-        WaitForAsyncUtils.waitForFxEvents();
         assertNull(selectedMuSigOffer.get());
-    }
-
-    @Test
-    void userIsWarnedAndNothingIsPublishedWhenNoCopyIsCreated() throws Exception {
-        when(muSigService.cloneOffer(offer)).thenReturn(Optional.empty());
-
-        try (MockedConstruction<Popup> popups = mockPopups()) {
-            controller.onCopyOffer(offer);
-            confirm(popups.constructed().get(0));
-
-            assertEquals(2, popups.constructed().size());
-            Popup warning = popups.constructed().get(1);
-            verify(warning).warning(Res.get("muSig.offer.listing.copyOffer.notPossible.warning"));
-            verify(warning).show();
-        }
-        verify(muSigService, never()).publishOffer(any());
-        WaitForAsyncUtils.waitForFxEvents();
-        assertNull(selectedMuSigOffer.get());
-    }
-
-    private void confirmCopyOffer() {
-        try (MockedConstruction<Popup> popups = mockPopups()) {
-            controller.onCopyOffer(offer);
-            assertEquals(1, popups.constructed().size());
-            confirm(popups.constructed().get(0));
-            assertEquals(1, popups.constructed().size());
-        }
-    }
-
-    // Runs the action of the confirmation popup, as a click on its action button does.
-    private void confirm(Popup confirmation) {
-        verify(confirmation).information(Res.get("muSig.offer.listing.copyOffer.confirmation"));
-        verify(confirmation).show();
-        ArgumentCaptor<Runnable> action = ArgumentCaptor.forClass(Runnable.class);
-        verify(confirmation).onAction(action.capture());
-        action.getValue().run();
-    }
-
-    // The mocked construction applies to the thread which registers it, so the test calls the controller in its own
-    // thread.
-    private MockedConstruction<Popup> mockPopups() {
-        return mockConstruction(Popup.class, withSettings().defaultAnswer(RETURNS_SELF));
     }
 }
