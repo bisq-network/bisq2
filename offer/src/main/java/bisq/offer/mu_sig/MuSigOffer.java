@@ -83,6 +83,31 @@ public final class MuSigOffer extends Offer<PaymentMethodSpec<?>, PaymentMethodS
         );
     }
 
+    /**
+     * Creates a copy of the given offer with a new id, a current date, the given maker network id and the given offer
+     * options, reusing all other terms. The account options of an offer depend on the offer id, so the caller passes
+     * the options which were created for the new id.
+     */
+    static MuSigOffer cloneWithNewId(MuSigOffer offer,
+                                     String newId,
+                                     NetworkId makerNetworkId,
+                                     List<? extends OfferOption> offerOptions) {
+        return new MuSigOffer(newId,
+                System.currentTimeMillis(),
+                makerNetworkId,
+                offer.getDirection(),
+                offer.getMarket(),
+                offer.getAmountSpec(),
+                offer.getPriceSpec(),
+                offer.getProtocolTypes(),
+                offer.getBaseSidePaymentMethodSpecs(),
+                offer.getQuoteSidePaymentMethodSpecs(),
+                offerOptions,
+                VERSION,
+                offer.getTradeProtocolVersion(),
+                BuildVersion.VERSION);
+    }
+
     private MuSigOffer(String id,
                        long date,
                        NetworkId makerNetworkId,

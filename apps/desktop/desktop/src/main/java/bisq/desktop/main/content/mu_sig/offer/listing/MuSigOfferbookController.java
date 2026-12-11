@@ -36,6 +36,7 @@ import bisq.desktop.common.threading.UIThread;
 import bisq.desktop.common.view.Controller;
 import bisq.desktop.common.view.Navigation;
 import bisq.desktop.components.overlay.Popup;
+import bisq.desktop.main.content.mu_sig.offer.MuSigOfferCopyFlow;
 import bisq.desktop.main.content.mu_sig.offer.MuSigOfferListItem;
 import bisq.desktop.main.content.mu_sig.offer.draft.create_offer.MuSigCreateOfferController;
 import bisq.desktop.main.content.mu_sig.offer.offer_details.MuSigOfferDetailsController;
@@ -75,6 +76,7 @@ public class MuSigOfferbookController implements Controller {
     private final MuSigOfferbookView view;
     private final MuSigOfferbookModel model;
     private final MuSigService muSigService;
+    private final MuSigOfferCopyFlow muSigOfferCopyFlow;
     private final MarketPriceService marketPriceService;
     private final UserProfileService userProfileService;
     private final SettingsService settingsService;
@@ -91,6 +93,7 @@ public class MuSigOfferbookController implements Controller {
 
     public MuSigOfferbookController(ServiceProvider serviceProvider) {
         muSigService = serviceProvider.getMuSigService();
+        muSigOfferCopyFlow = new MuSigOfferCopyFlow(muSigService);
         marketPriceService = serviceProvider.getBondedRolesService().getMarketPriceService();
         userProfileService = serviceProvider.getUserService().getUserProfileService();
         identityService = serviceProvider.getIdentityService();
@@ -374,6 +377,10 @@ public class MuSigOfferbookController implements Controller {
                 .onAction(() -> doRemoveOffer(muSigOffer))
                 .closeButtonText(Res.get("confirmation.no"))
                 .show();
+    }
+
+    void onCopyOffer(MuSigOffer muSigOffer) {
+        muSigOfferCopyFlow.confirmAndCopy(muSigOffer, copy -> muSigService.getSelectedMuSigOffer().set(copy));
     }
 
     void onSortMarkets(MuSigMarketSortType marketSortType) {
