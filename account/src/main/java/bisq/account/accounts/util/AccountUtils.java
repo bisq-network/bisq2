@@ -49,9 +49,8 @@ public class AccountUtils {
        /* if (account instanceof SpecificBanksAccount) {
             acceptedBanks = new ArrayList<>(((SpecificBanksAccount) account).getAcceptedBanks());
         } else*/
-        if (accountPayload instanceof SameBankAccountPayload sameBankAccountPayload &&
-                sameBankAccountPayload.getBankId().isPresent()) {
-            return Collections.singletonList(sameBankAccountPayload.getBankId().get());
+        if (accountPayload instanceof SameBankAccountPayload) {
+            return findBankIdentifier(accountPayload).map(Collections::singletonList).orElseGet(List::of);
         }
         return List.of();
     }
@@ -59,6 +58,19 @@ public class AccountUtils {
     public static Optional<String> getBankId(AccountPayload<?> accountPayload) {
         if (accountPayload instanceof BankAccountPayload bankAccountPayload) {
             return bankAccountPayload.getBankId();
+        } else {
+            return Optional.empty();
+        }
+    }
+
+    // The value by which the two sides of an offer compare their banks. Where the account data of a country have no
+    // bank ID (BankAccountUtils.isBankIdRequired), it is the bank name. Bisq 1 has the same rule with more countries
+    // without a bank ID.
+    public static Optional<String> findBankIdentifier(AccountPayload<?> accountPayload) {
+        if (accountPayload instanceof BankAccountPayload bankAccountPayload) {
+            return BankAccountUtils.isBankIdRequired(bankAccountPayload.getCountryCode())
+                    ? bankAccountPayload.getBankId()
+                    : bankAccountPayload.getBankName();
         } else {
             return Optional.empty();
         }
