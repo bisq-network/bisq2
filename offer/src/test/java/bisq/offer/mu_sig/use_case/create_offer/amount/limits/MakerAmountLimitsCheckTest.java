@@ -159,6 +159,22 @@ class MakerAmountLimitsCheckTest {
                         FiatPaymentRail.ADVANCED_CASH, FiatPaymentRail.WISE), marketPriceService));
     }
 
+    // A price update can arrive between two lookups. The limits and the price of the offer must come from one market
+    // price: at 95,000 USD the limit of a buyer is 0.0421 BTC, with a second price of 100,000 USD it would be 0.04 BTC.
+    @Test
+    void limitsAndPriceOfTheOfferUseOneMarketPrice() {
+        PriceQuote firstRead = PriceQuote.fromFiatPrice(95_000, "USD");
+        PriceQuote laterRead = PriceQuote.fromFiatPrice(100_000, "USD");
+        MarketPrice laterMarketPrice = mock(MarketPrice.class);
+        when(laterMarketPrice.getPriceQuote()).thenReturn(laterRead);
+        when(marketPriceService.findMarketPriceQuote(USD_MARKET)).thenReturn(Optional.of(firstRead), Optional.of(laterRead));
+        when(marketPriceService.findMarketPrice(USD_MARKET)).thenReturn(Optional.of(laterMarketPrice));
+
+        assertEquals(Optional.of(true),
+                MakerAmountLimitsCheck.isAmountWithinLimits(offer(Direction.BUY, new BaseSideFixedAmountSpec(4_100_000)),
+                        marketPriceService), "0.041 BTC are worth 3,895 USD at 95,000 USD");
+    }
+
     @Test
     void resultIsEmptyWithoutAMarketPrice() {
         when(marketPriceService.findMarketPriceQuote(USD_MARKET)).thenReturn(Optional.empty());

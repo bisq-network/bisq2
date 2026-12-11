@@ -30,6 +30,9 @@ import bisq.offer.amount.spec.FixedAmountSpec;
 import bisq.offer.amount.spec.RangeAmountSpec;
 import bisq.offer.mu_sig.MuSigOffer;
 import bisq.offer.price.PriceUtil;
+import bisq.offer.price.spec.FixPriceSpec;
+import bisq.offer.price.spec.FloatPriceSpec;
+import bisq.offer.price.spec.PriceSpec;
 
 import java.util.Comparator;
 import java.util.List;
@@ -48,9 +51,12 @@ public final class MakerAmountLimitsCheck {
     public static Optional<Boolean> isAmountWithinLimits(MuSigOffer offer, MarketPriceService marketPriceService) {
         Market market = offer.getMarket();
         Optional<TradeAmountLimitUtils.Rates> rates = TradeAmountLimitUtils.findRates(marketPriceService, market);
-        Optional<PriceQuote> priceQuote = PriceUtil.findQuote(marketPriceService, offer)
+        if (rates.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<PriceQuote> priceQuote = findPriceQuote(offer, rates.get(), marketPriceService)
                 .filter(quote -> quote.getValue() > 0);
-        if (rates.isEmpty() || priceQuote.isEmpty()) {
+        if (priceQuote.isEmpty()) {
             return Optional.empty();
         }
 
@@ -64,6 +70,25 @@ public final class MakerAmountLimitsCheck {
         long minLimitValue = isBaseSide ? minLimit.getBaseSideAmount().getValue() : minLimit.getQuoteSideAmount().getValue();
         long maxLimitValue = isBaseSide ? maxLimit.getBaseSideAmount().getValue() : maxLimit.getQuoteSideAmount().getValue();
         return Optional.of(getMinAmount(amountSpec) >= minLimitValue && getMaxAmount(amountSpec) <= maxLimitValue);
+    }
+
+    // In a Bitcoin-Fiat market the market price of the offer is the rate which was read for the limits. A second
+    // lookup could return another price, and the limit in Bitcoin would then come from two prices.
+    private static Optional<PriceQuote> findPriceQuote(MuSigOffer offer,
+                                                       TradeAmountLimitUtils.Rates rates,
+                                                       MarketPriceService marketPriceService) {
+        PriceSpec priceSpec = offer.getPriceSpec();
+        if (priceSpec instanceof FixPriceSpec fixPriceSpec) {
+            return Optional.of(fixPriceSpec.getPriceQuote());
+        }
+        Market market = offer.getMarket();
+        Optional<PriceQuote> marketPriceQuote = market.isBtcFiatMarket()
+                ? rates.btcFiatPriceQuote()
+                : marketPriceService.findMarketPriceQuote(market);
+        if (priceSpec instanceof FloatPriceSpec floatPriceSpec) {
+            return marketPriceQuote.map(quote -> PriceUtil.fromMarketPriceMarkup(quote, floatPriceSpec.getPercentage()));
+        }
+        return marketPriceQuote;
     }
 
     private static Fiat getMaxLimitInUsd(MuSigOffer offer) {
