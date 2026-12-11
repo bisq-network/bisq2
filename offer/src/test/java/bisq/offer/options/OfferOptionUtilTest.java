@@ -161,6 +161,31 @@ public class OfferOptionUtilTest {
                 List.of(accountOption), Set.of(accountWithOtherPayload), "offer-1", "offer-2").isEmpty());
     }
 
+    // The Bisq 1 import can add the same account under two names.
+    @Test
+    void createOfferOptionsForNewOfferIdReturnsEmptyWhenTwoAccountsMatchTheOption() {
+        FiatPaymentMethod sepa = FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.SEPA);
+        Account<? extends PaymentMethod<?>, ?> account = account("offer-account-id", sepa, new byte[]{2});
+        Account<? extends PaymentMethod<?>, ?> sameAccountWithOtherName = account("offer-account-id", sepa, new byte[]{2});
+        AccountOption accountOption = accountOption(account, "offer-1");
+
+        assertTrue(OfferOptionUtil.createOfferOptionsForNewOfferId(
+                List.of(accountOption), Set.of(account, sameAccountWithOtherName), "offer-1", "offer-2").isEmpty());
+    }
+
+    // The maker finds its account by the salted account ID alone. A second account with the same ID makes that lookup
+    // fail, also when its payload differs.
+    @Test
+    void createOfferOptionsForNewOfferIdReturnsEmptyWhenAnAccountWithAnotherPayloadHasTheSameId() {
+        FiatPaymentMethod sepa = FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.SEPA);
+        Account<? extends PaymentMethod<?>, ?> account = account("offer-account-id", sepa, new byte[]{2});
+        Account<? extends PaymentMethod<?>, ?> accountWithOtherPayload = account("offer-account-id", sepa, new byte[]{3});
+        AccountOption accountOption = accountOption(account, "offer-1");
+
+        assertTrue(OfferOptionUtil.createOfferOptionsForNewOfferId(
+                List.of(accountOption), Set.of(account, accountWithOtherPayload), "offer-1", "offer-2").isEmpty());
+    }
+
     private static AccountOption accountOption(Account<? extends PaymentMethod<?>, ?> account, String offerId) {
         return new AccountOption(account.getPaymentMethod(),
                 OfferOptionUtil.createdSaltedAccountId(account.getId(), offerId),

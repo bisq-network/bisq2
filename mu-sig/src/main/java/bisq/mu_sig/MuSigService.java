@@ -47,7 +47,9 @@ import bisq.offer.Direction;
 import bisq.offer.OfferService;
 import bisq.offer.amount.spec.AmountSpec;
 import bisq.offer.mu_sig.MuSigOffer;
+import bisq.offer.mu_sig.MuSigOfferCopyException;
 import bisq.offer.mu_sig.MuSigOfferService;
+import bisq.offer.mu_sig.use_case.create_offer.amount.limits.MakerAmountLimitsCheck;
 import bisq.offer.options.OfferOption;
 import bisq.offer.price.spec.PriceSpec;
 import bisq.persistence.PersistenceService;
@@ -234,20 +236,29 @@ public class MuSigService extends LifecycleService {
                 MuSigProtocol.VERSION);
     }
 
-    // Returns an empty Optional if the node cannot publish an offer for the maker of the given offer, or if a payment
-    // account of the given offer does not exist anymore or has changed.
-    public Optional<MuSigOffer> cloneOffer(MuSigOffer muSigOffer) {
+    // Creates a copy of the given offer of this user (docs/specifications/offer/mu-sig/copy-offer.md).
+    public MuSigOffer cloneOffer(MuSigOffer muSigOffer) {
         checkArgument(isActivated());
         // Like a new offer, the copy gets the network ID of the user profile of the maker. The dispute agents compare
         // the maker network ID of a contract with the user profile. An offer is published with the active identity
         // which has the network ID of the offer. The network ID of an identity changes when a transport is added, the
         // one of the user profile does not, so we check that such an identity exists.
-        return userIdentityService.findUserIdentity(muSigOffer.getMakersUserProfileId())
+        NetworkId makerNetworkId = userIdentityService.findUserIdentity(muSigOffer.getMakersUserProfileId())
                 .map(userIdentity -> userIdentity.getUserProfile().getNetworkId())
                 .filter(networkId -> identityService.findActiveIdentity(networkId).isPresent())
-                .flatMap(networkId -> muSigOfferService.cloneOffer(muSigOffer,
-                        networkId,
-                        accountService.getAccounts()));
+                .orElseThrow(() -> new MuSigOfferCopyException(MuSigOfferCopyException.Reason.NO_PUBLISHING_IDENTITY,
+                        "No active identity has the network ID of the user profile of the maker"));
+        boolean isAmountWithinLimits = MakerAmountLimitsCheck.isAmountWithinLimits(muSigOffer,
+                        bondedRolesService.getMarketPriceService())
+                .orElseThrow(() -> new MuSigOfferCopyException(MuSigOfferCopyException.Reason.NO_MARKET_PRICE,
+                        "No market price is available to check the amount limits"));
+        if (!isAmountWithinLimits) {
+            throw new MuSigOfferCopyException(MuSigOfferCopyException.Reason.AMOUNT_OUTSIDE_LIMITS,
+                    "The amount of the offer is outside the current limits of the maker");
+        }
+        return muSigOfferService.cloneOffer(muSigOffer, makerNetworkId, accountService.getAccounts())
+                .orElseThrow(() -> new MuSigOfferCopyException(MuSigOfferCopyException.Reason.ACCOUNT_NOT_USABLE,
+                        "A payment account of the offer is missing, has changed or is not unique"));
     }
 
     public CompletableFuture<BroadcastResult> publishOffer(MuSigOffer muSigOffer) throws UserProfileBannedException, RateLimitExceededException {
