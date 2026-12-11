@@ -159,8 +159,16 @@ Account rules:
   A dimension applies only when the offer's `AccountOption` carries entries for it: an
   empty accepted-countries or accepted-banks list imposes no restriction for that
   dimension (non-country and non-bank payment methods store empty lists by
-  construction). Bisq 1 applies the same kind of filtering (offers restricted to
+  construction). A same bank offer is the exception for the bank (see below). Bisq 1 applies the same kind of filtering (offers restricted to
   specific banks, for example for lower transfer fees).
+* A bank is identified by the bank ID of the account. Where the account data of a
+  country have no bank ID (BR, SE, CL, AR, NO), it is identified by the bank name. Bisq 1
+  has the same rule, with more countries without a bank ID. Both sides use the same
+  rule, and the comparison ignores upper and lower case. The accepted bank
+  of a same bank offer is the bank of the maker's account.
+* A same bank offer always restricts the bank. If it carries no accepted bank, or the
+  taker's account has no bank identifier, the banks cannot be compared and the account
+  is not eligible.
 * If no eligible account exists for a chosen payment method, a popup prompts the user
   to create one. The method stays clickable — choosing it triggers the account-creation
   prompt — but the take cannot proceed with it until an eligible account exists. This
