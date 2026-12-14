@@ -41,6 +41,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.RETURNS_SELF;
@@ -141,7 +142,7 @@ class MuSigOfferCopyFlowTest {
     @CsvSource({
             "NO_PUBLISHING_IDENTITY, muSig.offer.listing.copyOffer.noPublishingIdentity.warning",
             "ACCOUNT_NOT_USABLE, muSig.offer.listing.copyOffer.accountNotUsable.warning",
-            "NO_MARKET_PRICE, muSig.offer.create.validation.noMarketPrice",
+            "NO_MARKET_PRICE, muSig.offer.listing.copyOffer.noMarketPrice.warning",
             "AMOUNT_OUTSIDE_LIMITS, muSig.offer.listing.copyOffer.amountOutsideLimits.warning"
     })
     void userIsWarnedWithTheReasonAndNothingIsPublishedWhenNoCopyIsCreated(MuSigOfferCopyException.Reason reason,
@@ -200,6 +201,8 @@ class MuSigOfferCopyFlowTest {
     }
 
     private static void verifyWarning(MockedConstruction<Popup> popups, String warningKey) {
+        // For a missing key Res.get returns a placeholder with the key instead of failing.
+        assertFalse(Res.get(warningKey).contains(warningKey), "missing key " + warningKey);
         assertEquals(2, popups.constructed().size());
         Popup warning = popups.constructed().get(1);
         verify(warning).warning(Res.get(warningKey));
