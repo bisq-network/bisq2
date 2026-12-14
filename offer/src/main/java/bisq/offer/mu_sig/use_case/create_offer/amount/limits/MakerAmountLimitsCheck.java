@@ -47,10 +47,11 @@ public final class MakerAmountLimitsCheck {
     private MakerAmountLimitsCheck() {
     }
 
-    // Empty if the market price which the limits need is not available.
+    // Empty if a market price which the limits need is missing or older than MarketPrice allows (12 hours). The maker
+    // rejects a take with such a price.
     public static Optional<Boolean> isAmountWithinLimits(MuSigOffer offer, MarketPriceService marketPriceService) {
         Market market = offer.getMarket();
-        Optional<TradeAmountLimitUtils.Rates> rates = TradeAmountLimitUtils.findRates(marketPriceService, market);
+        Optional<TradeAmountLimitUtils.Rates> rates = TradeAmountLimitUtils.findValidRates(marketPriceService, market);
         if (rates.isEmpty()) {
             return Optional.empty();
         }
@@ -84,7 +85,7 @@ public final class MakerAmountLimitsCheck {
         Market market = offer.getMarket();
         Optional<PriceQuote> marketPriceQuote = market.isBtcFiatMarket()
                 ? rates.btcFiatPriceQuote()
-                : marketPriceService.findMarketPriceQuote(market);
+                : TradeAmountLimitUtils.findValidMarketPriceQuote(marketPriceService, market);
         if (priceSpec instanceof FloatPriceSpec floatPriceSpec) {
             return marketPriceQuote.map(quote -> PriceUtil.fromMarketPriceMarkup(quote, floatPriceSpec.getPercentage()));
         }
