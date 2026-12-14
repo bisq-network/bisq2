@@ -78,7 +78,7 @@ public class MuSigOfferCopyFlow {
         return switch (reason) {
             case NO_PUBLISHING_IDENTITY -> "muSig.offer.listing.copyOffer.noPublishingIdentity.warning";
             case ACCOUNT_NOT_USABLE -> "muSig.offer.listing.copyOffer.accountNotUsable.warning";
-            case NO_MARKET_PRICE -> "muSig.offer.create.validation.noMarketPrice";
+            case NO_MARKET_PRICE -> "muSig.offer.listing.copyOffer.noMarketPrice.warning";
             case AMOUNT_OUTSIDE_LIMITS -> "muSig.offer.listing.copyOffer.amountOutsideLimits.warning";
         };
     }
