@@ -192,6 +192,31 @@ public class OfferOptionUtilTest {
                 List.of(accountOption), Set.of(account, accountWithOtherPayload), "offer-1", "offer-2").isEmpty());
     }
 
+    // The maker looks up the salted account ID among all accounts, of any payment method.
+    @Test
+    void createOfferOptionsForNewOfferIdReturnsEmptyWhenAnAccountOfAnotherPaymentMethodHasTheSameId() {
+        Account<? extends PaymentMethod<?>, ?> account = account("offer-account-id",
+                FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.SEPA), new byte[]{2});
+        Account<? extends PaymentMethod<?>, ?> accountOfAnotherMethod = account("offer-account-id",
+                FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.WISE), new byte[]{3});
+        AccountOption accountOption = accountOption(account, "offer-1");
+
+        assertTrue(OfferOptionUtil.createOfferOptionsForNewOfferId(
+                List.of(accountOption), Set.of(account, accountOfAnotherMethod), "offer-1", "offer-2").isEmpty());
+    }
+
+    @Test
+    void createOfferOptionsForNewOfferIdReturnsEmptyWhenTheAccountWithTheIdHasAnotherPaymentMethod() {
+        Account<? extends PaymentMethod<?>, ?> account = account("offer-account-id",
+                FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.SEPA), new byte[]{2});
+        AccountOption accountOption = accountOption(account, "offer-1");
+        Account<? extends PaymentMethod<?>, ?> sameIdOtherMethod = account("offer-account-id",
+                FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.WISE), new byte[]{2});
+
+        assertTrue(OfferOptionUtil.createOfferOptionsForNewOfferId(
+                List.of(accountOption), Set.of(sameIdOtherMethod), "offer-1", "offer-2").isEmpty());
+    }
+
     private static AccountOption accountOption(Account<? extends PaymentMethod<?>, ?> account, String offerId) {
         return new AccountOption(account.getPaymentMethod(),
                 OfferOptionUtil.createdSaltedAccountId(account.getId(), offerId),
