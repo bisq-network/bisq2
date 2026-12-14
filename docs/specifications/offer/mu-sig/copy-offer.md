@@ -31,10 +31,10 @@ list of the user's offers or in the offerbook, and the node publishes the copy a
    In this state the node cannot publish a newly created offer either.
 8. The node creates no copy and tells the user if the amount of the source offer is outside the amount limits which
    the create offer process applies to the maker now (see [create offer](create-offer.md), "Amount limits"), or if a
-   market price which these limits need is not available. As in the create offer process, the limits in USD are
-   converted with the price of the offer: the fixed price of a fixed price offer, otherwise the current market price
-   with the percentage of the offer. There is no tolerance: an offer which was created at a limit is outside of it
-   after the price moved against it.
+   market price which these limits need is missing or older than 12 hours. As in the create offer process, the limits
+   in USD are converted with the price of the offer: the fixed price of a fixed price offer, otherwise the current
+   market price with the percentage of the offer. There is no tolerance: an offer which was created at a limit is
+   outside of it after the price moved against it.
 9. The node publishes the copy like a newly created offer. The source offer stays as it is.
 10. If the data store did not accept the copy for publishing, or publishing failed, the node tells the user that the
     copy is saved and that it publishes the copy again later. The node does not check whether a peer received the
@@ -60,6 +60,8 @@ list of the user's offers or in the offerbook, and the node publishes the copy a
 - Rule 8: a copy is a new offer. An amount in Bitcoin which was within the limits when the source offer was created can
   be above them at a higher price, for example above the limit of a buyer of Bitcoin. The price of a fixed price
   offer does not move, so its copy is within the limits as long as the limits are the same.
+  The market price service keeps prices older than 12 hours, and the maker rejects a take when the BTC/USD price is
+  that old. The copy check applies the same age to every market price it needs.
 - Rule 10: the node stores an offer in the user's own offers before it publishes it, and it publishes the stored
   offers again every hour. If the data store rejects the copy, publishing completes without an error. Without a
   message the user would copy the offer again and create one more offer.

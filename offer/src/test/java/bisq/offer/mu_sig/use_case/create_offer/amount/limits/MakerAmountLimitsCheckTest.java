@@ -17,6 +17,8 @@
 
 package bisq.offer.mu_sig.use_case.create_offer.amount.limits;
 
+import bisq.offer.amount.spec.QuoteSideFixedAmountSpec;
+import bisq.account.payment_method.crypto.CryptoPaymentMethod;
 import bisq.account.payment_method.PaymentMethod;
 import bisq.account.payment_method.fiat.FiatPaymentMethod;
 import bisq.account.payment_method.fiat.FiatPaymentRail;
@@ -163,16 +165,50 @@ class MakerAmountLimitsCheckTest {
     // price: at 95,000 USD the limit of a buyer is 0.0421 BTC, with a second price of 100,000 USD it would be 0.04 BTC.
     @Test
     void limitsAndPriceOfTheOfferUseOneMarketPrice() {
-        PriceQuote firstRead = PriceQuote.fromFiatPrice(95_000, "USD");
-        PriceQuote laterRead = PriceQuote.fromFiatPrice(100_000, "USD");
-        MarketPrice laterMarketPrice = mock(MarketPrice.class);
-        when(laterMarketPrice.getPriceQuote()).thenReturn(laterRead);
-        when(marketPriceService.findMarketPriceQuote(USD_MARKET)).thenReturn(Optional.of(firstRead), Optional.of(laterRead));
-        when(marketPriceService.findMarketPrice(USD_MARKET)).thenReturn(Optional.of(laterMarketPrice));
+        MarketPrice firstRead = marketPrice(PriceQuote.fromFiatPrice(95_000, "USD"), true);
+        MarketPrice laterRead = marketPrice(PriceQuote.fromFiatPrice(100_000, "USD"), true);
+        when(marketPriceService.findMarketPrice(USD_MARKET)).thenReturn(Optional.of(firstRead), Optional.of(laterRead));
 
         assertEquals(Optional.of(true),
                 MakerAmountLimitsCheck.isAmountWithinLimits(offer(Direction.BUY, new BaseSideFixedAmountSpec(4_100_000)),
                         marketPriceService), "0.041 BTC are worth 3,895 USD at 95,000 USD");
+    }
+
+    // The market price service keeps prices older than 12 hours. The maker rejects a take with such a BTC/USD price.
+    @Test
+    void resultIsEmptyWithAnExpiredMarketPrice() {
+        MarketPrice expiredPrice = marketPrice(PriceQuote.fromFiatPrice(95_000, "USD"), false);
+        when(marketPriceService.findMarketPrice(USD_MARKET)).thenReturn(Optional.of(expiredPrice));
+
+        assertEquals(Optional.empty(),
+                MakerAmountLimitsCheck.isAmountWithinLimits(offer(Direction.BUY, new BaseSideFixedAmountSpec(SATS_0_042_BTC)),
+                        marketPriceService));
+    }
+
+    // In a market without fiat the price of the offer is the market price of that market.
+    @Test
+    void resultIsEmptyWithAnExpiredPriceOfAMarketWithoutFiat() {
+        Market xmrMarket = MarketRepository.getXmrBtcMarket();
+        MarketPrice btcUsd = marketPrice(PriceQuote.fromFiatPrice(100_000, "USD"), true);
+        MarketPrice freshXmr = marketPrice(PriceQuote.fromPrice(0.0025, "XMR", "BTC"), true);
+        MarketPrice expiredXmr = marketPrice(PriceQuote.fromPrice(0.0025, "XMR", "BTC"), false);
+        when(marketPriceService.findMarketPrice(USD_MARKET)).thenReturn(Optional.of(btcUsd));
+        MuSigOffer offer = new MuSigOffer("offer-id",
+                mock(NetworkId.class),
+                Direction.SELL,
+                xmrMarket,
+                new QuoteSideFixedAmountSpec(1_000_000),
+                new MarketPriceSpec(),
+                List.of(new CryptoPaymentMethod("XMR")),
+                List.of(new CollateralOption(0.25, 0.25)),
+                "1.0.0");
+
+        when(marketPriceService.findMarketPrice(xmrMarket)).thenReturn(Optional.of(freshXmr));
+        assertEquals(Optional.of(true), MakerAmountLimitsCheck.isAmountWithinLimits(offer, marketPriceService),
+                "0.01 BTC are worth 1,000 USD");
+
+        when(marketPriceService.findMarketPrice(xmrMarket)).thenReturn(Optional.of(expiredXmr));
+        assertEquals(Optional.empty(), MakerAmountLimitsCheck.isAmountWithinLimits(offer, marketPriceService));
     }
 
     @Test
@@ -187,10 +223,16 @@ class MakerAmountLimitsCheckTest {
 
     private void applyMarketPrice(long usdPerBitcoin) {
         PriceQuote priceQuote = PriceQuote.fromFiatPrice(usdPerBitcoin, "USD");
-        MarketPrice marketPrice = mock(MarketPrice.class);
-        when(marketPrice.getPriceQuote()).thenReturn(priceQuote);
+        MarketPrice marketPrice = marketPrice(priceQuote, true);
         when(marketPriceService.findMarketPriceQuote(USD_MARKET)).thenReturn(Optional.of(priceQuote));
         when(marketPriceService.findMarketPrice(USD_MARKET)).thenReturn(Optional.of(marketPrice));
+    }
+
+    private static MarketPrice marketPrice(PriceQuote priceQuote, boolean isValidDate) {
+        MarketPrice marketPrice = mock(MarketPrice.class);
+        when(marketPrice.getPriceQuote()).thenReturn(priceQuote);
+        when(marketPrice.isValidDate()).thenReturn(isValidDate);
+        return marketPrice;
     }
 
     // Fiat amounts have 4 decimal places.

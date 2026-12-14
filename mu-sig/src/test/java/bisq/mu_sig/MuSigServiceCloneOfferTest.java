@@ -231,6 +231,7 @@ class MuSigServiceCloneOfferTest {
         PriceQuote priceQuote = PriceQuote.fromFiatPrice(usdPerBitcoin, "USD");
         MarketPrice marketPrice = mock(MarketPrice.class);
         when(marketPrice.getPriceQuote()).thenReturn(priceQuote);
+        when(marketPrice.isValidDate()).thenReturn(true);
         when(marketPriceService.findMarketPriceQuote(USD_MARKET)).thenReturn(Optional.of(priceQuote));
         when(marketPriceService.findMarketPrice(USD_MARKET)).thenReturn(Optional.of(marketPrice));
     }
