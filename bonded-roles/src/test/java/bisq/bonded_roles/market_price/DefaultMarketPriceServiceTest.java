@@ -32,11 +32,16 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -104,6 +109,127 @@ class DefaultMarketPriceServiceTest {
 
         assertThat(service.getMarketPriceByCurrencyMap()).containsOnlyKeys(USD_MARKET);
         assertThat(data.getMarketPriceByCurrencyMap()).hasSize(2);
+    }
+
+    @Test
+    void snapshotHoldsTheAppliedPricesAndCannotBeChanged() {
+        long now = System.currentTimeMillis();
+        MarketPrice usdPrice = marketPrice(PriceQuote.fromFiatPrice(60000, "USD"), now);
+        MarketPrice eurPrice = marketPrice(PriceQuote.fromFiatPrice(55000, "EUR"), now);
+
+        service.onAuthorizedDataAdded(authorizedByOracle(oracleData(List.of(usdPrice, eurPrice))));
+
+        Map<Market, MarketPrice> snapshot = service.getMarketPriceSnapshot();
+        assertThat(snapshot).containsEntry(usdPrice.getMarket(), usdPrice).containsEntry(eurPrice.getMarket(), eurPrice);
+        assertThatThrownBy(() -> snapshot.remove(usdPrice.getMarket())).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void snapshotTakenBeforeAnUpdateKeepsItsPrices() {
+        long now = System.currentTimeMillis();
+        MarketPrice oldUsdPrice = marketPrice(PriceQuote.fromFiatPrice(60000, "USD"), now - 1000);
+        MarketPrice oldEurPrice = marketPrice(PriceQuote.fromFiatPrice(55000, "EUR"), now - 1000);
+        service.onAuthorizedDataAdded(authorizedByOracle(oracleData(List.of(oldUsdPrice, oldEurPrice))));
+        Map<Market, MarketPrice> snapshotBeforeUpdate = service.getMarketPriceSnapshot();
+
+        MarketPrice newUsdPrice = marketPrice(PriceQuote.fromFiatPrice(72000, "USD"), now);
+        MarketPrice newEurPrice = marketPrice(PriceQuote.fromFiatPrice(66000, "EUR"), now);
+        service.onAuthorizedDataAdded(authorizedByOracle(oracleData(List.of(newUsdPrice, newEurPrice))));
+
+        assertThat(snapshotBeforeUpdate).containsEntry(USD_MARKET, oldUsdPrice).containsEntry(oldEurPrice.getMarket(), oldEurPrice);
+        assertThat(service.getMarketPriceSnapshot()).containsEntry(USD_MARKET, newUsdPrice)
+                .containsEntry(newEurPrice.getMarket(), newEurPrice);
+    }
+
+    @Test
+    void snapshotIsTakenAtTheUpdateAndNotAtTheRead() {
+        long now = System.currentTimeMillis();
+        service.onAuthorizedDataAdded(authorizedByOracle(oracleData(List.of(
+                marketPrice(PriceQuote.fromFiatPrice(60000, "USD"), now)))));
+
+        assertThat(service.getMarketPriceSnapshot()).isSameAs(service.getMarketPriceSnapshot());
+    }
+
+    @Test
+    void observersOfTheMarketPricesSeeTheWholeUpdateInTheSnapshot() {
+        long now = System.currentTimeMillis();
+        service.onAuthorizedDataAdded(authorizedByOracle(oracleData(List.of(
+                marketPrice(PriceQuote.fromFiatPrice(60000, "USD"), now - 1000),
+                marketPrice(PriceQuote.fromFiatPrice(55000, "EUR"), now - 1000)))));
+        List<Map<Market, MarketPrice>> snapshotsSeenByObserver = new ArrayList<>();
+        service.getMarketPriceByCurrencyMap().addObserver(() -> snapshotsSeenByObserver.add(service.getMarketPriceSnapshot()));
+        snapshotsSeenByObserver.clear();
+
+        MarketPrice newUsdPrice = marketPrice(PriceQuote.fromFiatPrice(72000, "USD"), now);
+        MarketPrice newEurPrice = marketPrice(PriceQuote.fromFiatPrice(66000, "EUR"), now);
+        service.onAuthorizedDataAdded(authorizedByOracle(oracleData(List.of(newUsdPrice, newEurPrice))));
+
+        assertThat(snapshotsSeenByObserver).isNotEmpty().allSatisfy(snapshot -> assertThat(snapshot)
+                .containsEntry(USD_MARKET, newUsdPrice)
+                .containsEntry(newEurPrice.getMarket(), newEurPrice));
+    }
+
+    @Test
+    void anUpdateWaitsUntilTheObserversOfTheUpdateBeforeHaveRun() throws Exception {
+        long now = System.currentTimeMillis();
+        MarketPrice usdPrice = marketPrice(PriceQuote.fromFiatPrice(60000, "USD"), now);
+        MarketPrice eurPrice = marketPrice(PriceQuote.fromFiatPrice(55000, "EUR"), now);
+        AuthorizedData usdUpdate = authorizedByOracle(oracleData(List.of(usdPrice)));
+        AuthorizedData eurUpdate = authorizedByOracle(oracleData(List.of(eurPrice)));
+        CountDownLatch observerEntered = new CountDownLatch(1);
+        CountDownLatch releaseObserver = new CountDownLatch(1);
+        AtomicBoolean armed = new AtomicBoolean();
+        service.getMarketPriceByCurrencyMap().addObserver(() -> {
+            if (armed.compareAndSet(true, false)) {
+                observerEntered.countDown();
+                awaitUninterruptibly(releaseObserver);
+            }
+        });
+        armed.set(true);
+
+        Thread firstWriter = new Thread(() -> service.onAuthorizedDataAdded(usdUpdate));
+        firstWriter.start();
+        assertThat(observerEntered.await(5, TimeUnit.SECONDS)).isTrue();
+        Thread secondWriter = new Thread(() -> service.onAuthorizedDataAdded(eurUpdate));
+        secondWriter.start();
+        try {
+            assertThat(awaitWaiting(secondWriter)).isTrue();
+            assertThat(service.getMarketPriceSnapshot()).doesNotContainKey(eurPrice.getMarket());
+        } finally {
+            releaseObserver.countDown();
+            firstWriter.join(10_000);
+            secondWriter.join(10_000);
+        }
+        assertThat(firstWriter.isAlive()).isFalse();
+        assertThat(secondWriter.isAlive()).isFalse();
+
+        assertThat(service.getMarketPriceSnapshot()).containsEntry(USD_MARKET, usdPrice)
+                .containsEntry(eurPrice.getMarket(), eurPrice);
+        assertThat(service.getMarketPriceByCurrencyMap()).containsEntry(USD_MARKET, usdPrice)
+                .containsEntry(eurPrice.getMarket(), eurPrice);
+    }
+
+    private static boolean awaitWaiting(Thread thread) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5000;
+        while (System.currentTimeMillis() < deadline) {
+            Thread.State state = thread.getState();
+            if (state == Thread.State.BLOCKED || state == Thread.State.WAITING) {
+                return true;
+            }
+            if (thread.getState() == Thread.State.TERMINATED) {
+                return false;
+            }
+            Thread.sleep(5);
+        }
+        return false;
+    }
+
+    private static void awaitUninterruptibly(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private AuthorizedData authorizedByOracle(AuthorizedMarketPriceData data) {
