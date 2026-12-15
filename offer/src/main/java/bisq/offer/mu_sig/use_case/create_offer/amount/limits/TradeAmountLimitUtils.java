@@ -17,6 +17,7 @@
 
 package bisq.offer.mu_sig.use_case.create_offer.amount.limits;
 
+import bisq.bonded_roles.market_price.MarketPrice;
 import bisq.bonded_roles.market_price.MarketPriceService;
 import bisq.common.market.Market;
 import bisq.common.market.MarketRepository;
@@ -26,6 +27,7 @@ import bisq.common.monetary.Monetary;
 import bisq.common.monetary.PriceQuote;
 import bisq.common.monetary.TradeAmount;
 
+import java.util.Map;
 import java.util.Optional;
 
 import static com.google.common.base.Preconditions.checkArgument;
@@ -43,24 +45,28 @@ public class TradeAmountLimitUtils {
     public static Optional<Rates> findRates(MarketPriceService marketPriceService, Market market) {
         checkNotNull(marketPriceService, "marketPriceService must not be null");
         checkNotNull(market, "market must not be null");
+        // Both prices come from one snapshot, so a concurrent update cannot give one price from before it and the
+        // other from after it.
+        Map<Market, MarketPrice> marketPrices = marketPriceService.getMarketPriceSnapshot();
         Market usdBitcoinMarket = MarketRepository.getUSDBitcoinMarket();
-        Optional<PriceQuote> btcUsd = marketPriceService.findMarketPriceQuote(usdBitcoinMarket)
-                .filter(quote -> quote.getValue() > 0);
+        Optional<PriceQuote> btcUsd = findPositivePriceQuote(marketPrices, usdBitcoinMarket);
         if (btcUsd.isEmpty()) {
             return Optional.empty();
         }
         if (market.isBtcFiatMarket()) {
-            // The USD market's fiat leg IS the BTC/USD quote: reusing the first read keeps the
-            // two legs of one context from straddling a concurrent map mutation.
-            Optional<PriceQuote> btcFiat = market.equals(usdBitcoinMarket)
-                    ? btcUsd
-                    : marketPriceService.findMarketPriceQuote(market).filter(quote -> quote.getValue() > 0);
+            Optional<PriceQuote> btcFiat = findPositivePriceQuote(marketPrices, market);
             if (btcFiat.isEmpty()) {
                 return Optional.empty();
             }
             return Optional.of(new Rates(btcUsd.get(), btcFiat));
         }
         return Optional.of(new Rates(btcUsd.get(), Optional.empty()));
+    }
+
+    private static Optional<PriceQuote> findPositivePriceQuote(Map<Market, MarketPrice> marketPrices, Market market) {
+        return Optional.ofNullable(marketPrices.get(market))
+                .map(MarketPrice::getPriceQuote)
+                .filter(quote -> quote.getValue() > 0);
     }
 
     public static TradeAmount toTradeAmountLimit(Rates rates,

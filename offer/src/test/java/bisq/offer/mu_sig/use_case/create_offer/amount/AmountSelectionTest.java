@@ -43,6 +43,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
+import static bisq.offer.mu_sig.use_case.MarketPriceSnapshotStubs.deriveSnapshotFromQuoteStubs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -240,6 +241,7 @@ public class AmountSelectionTest {
     @Test
     public void initialSeedIsRepricedToTheResolvedOfferQuote() {
         marketPriceService = mock(MarketPriceService.class);
+        deriveSnapshotFromQuoteStubs(marketPriceService);
         when(marketPriceService.getMarketPriceQuoteOrThrow(market)).thenReturn(priceQuote);
         when(marketPriceService.findMarketPriceQuote(market)).thenReturn(java.util.Optional.of(priceQuote));
         // The restored offer quote carries a +10% offset relative to the market price. The
@@ -260,6 +262,7 @@ public class AmountSelectionTest {
     @Test
     public void zeroMarketPriceBehavesAsUnpriced() {
         marketPriceService = mock(MarketPriceService.class);
+        deriveSnapshotFromQuoteStubs(marketPriceService);
         // A zero market price passes MarketPrice.verify (timestamp-only); the conversion must
         // degrade to the unpriced state instead of failing initialization.
         PriceQuote zeroQuote = PriceQuote.fromFiatPrice(0, "USD");
@@ -375,6 +378,7 @@ public class AmountSelectionTest {
     @Test
     public void negativeMarketPriceLegBehavesAsUnpriced() {
         marketPriceService = mock(MarketPriceService.class);
+        deriveSnapshotFromQuoteStubs(marketPriceService);
         // A negative quote passes MarketPrice.verify (timestamp-only); converting with it
         // would seed a negative trade amount that only fails at spec materialization.
         PriceQuote negativeQuote = PriceQuote.fromFiatPrice(-100_000, "USD");
@@ -461,6 +465,7 @@ public class AmountSelectionTest {
 
     private AmountSelection createUnpricedAmountSelection() {
         marketPriceService = mock(MarketPriceService.class);
+        deriveSnapshotFromQuoteStubs(marketPriceService);
         when(marketPriceService.findMarketPriceQuote(any())).thenReturn(java.util.Optional.empty());
         when(marketPriceService.getMarketPriceQuoteOrThrow(any())).thenThrow(new IllegalStateException("no market price"));
         return createAmountSelection(null);
@@ -468,6 +473,7 @@ public class AmountSelectionTest {
 
     private AmountSelection createInitializedAmountSelection() {
         marketPriceService = mock(MarketPriceService.class);
+        deriveSnapshotFromQuoteStubs(marketPriceService);
         when(marketPriceService.getMarketPriceQuoteOrThrow(market)).thenReturn(priceQuote);
         when(marketPriceService.findMarketPriceQuote(market)).thenReturn(java.util.Optional.of(priceQuote));
         return createAmountSelection(priceQuote);
