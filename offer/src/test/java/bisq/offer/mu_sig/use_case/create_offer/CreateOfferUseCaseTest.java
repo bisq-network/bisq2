@@ -32,6 +32,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import static bisq.offer.mu_sig.use_case.MarketPriceSnapshotStubs.deriveSnapshotFromQuoteStubs;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -47,6 +48,7 @@ public class CreateOfferUseCaseTest {
     @Test
     void draftIsNotReadyForReviewUntilTheMarketPriceArrives() {
         MarketPriceService marketPriceService = mock(MarketPriceService.class);
+        deriveSnapshotFromQuoteStubs(marketPriceService);
         when(marketPriceService.getMarketPriceByCurrencyMap()).thenReturn(marketPriceMap);
         when(marketPriceService.findMarketPriceQuote(any())).thenAnswer(invocation ->
                 Optional.ofNullable(quotes.get(invocation.getArgument(0, Market.class))));

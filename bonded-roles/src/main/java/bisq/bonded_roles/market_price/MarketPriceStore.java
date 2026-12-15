@@ -33,6 +33,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -42,9 +43,12 @@ import java.util.stream.Collectors;
 final class MarketPriceStore implements PersistableStore<MarketPriceStore> {
     private final ObservableHashMap<Market, MarketPrice> marketPriceByCurrencyMap = new ObservableHashMap<>();
     private final Observable<Market> selectedMarket = new Observable<>(MarketRepository.getDefaultBtcFiatMarket());
+    // All market prices as one unmodifiable map. It is replaced in one step before the observable map changes, so a
+    // reader of the snapshot never sees a part of an update.
+    private volatile Map<Market, MarketPrice> marketPriceSnapshot = Map.of();
 
     private MarketPriceStore(Map<Market, MarketPrice> marketPriceByCurrencyMap, Market selectedMarket) {
-        this.marketPriceByCurrencyMap.putAll(marketPriceByCurrencyMap);
+        putAllMarketPrices(marketPriceByCurrencyMap);
         this.selectedMarket.set(selectedMarket);
     }
 
@@ -109,16 +113,27 @@ final class MarketPriceStore implements PersistableStore<MarketPriceStore> {
 
     @Override
     public MarketPriceStore getClone() {
-        return new MarketPriceStore(Map.copyOf(marketPriceByCurrencyMap), selectedMarket.get());
+        return new MarketPriceStore(marketPriceSnapshot, selectedMarket.get());
     }
 
     @Override
     public void applyPersisted(MarketPriceStore persisted) {
-        marketPriceByCurrencyMap.clear();
         Map<Market, MarketPrice> map = persisted.getMarketPriceByCurrencyMap().entrySet().stream()
                 .peek(e -> e.getValue().setSource(MarketPrice.Source.PERSISTED))
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        marketPriceSnapshot = Map.copyOf(map);
+        marketPriceByCurrencyMap.clear();
         marketPriceByCurrencyMap.putAll(map);
         selectedMarket.set(persisted.getSelectedMarket().get());
+    }
+
+    // Not thread safe on its own: two concurrent calls could lose an update of the snapshot. The service calls it only
+    // under its lock for applying prices. The constructor calls it on a new store, and applyPersisted runs at startup
+    // before the service applies any price.
+    void putAllMarketPrices(Map<Market, MarketPrice> marketPrices) {
+        Map<Market, MarketPrice> updatedSnapshot = new HashMap<>(marketPriceSnapshot);
+        updatedSnapshot.putAll(marketPrices);
+        marketPriceSnapshot = Map.copyOf(updatedSnapshot);
+        marketPriceByCurrencyMap.putAll(marketPrices);
     }
 }
