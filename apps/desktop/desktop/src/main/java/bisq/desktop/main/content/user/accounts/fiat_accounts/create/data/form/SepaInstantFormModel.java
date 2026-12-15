@@ -18,53 +18,14 @@
 package bisq.desktop.main.content.user.accounts.fiat_accounts.create.data.form;
 
 import bisq.common.locale.Country;
-import bisq.common.validation.PaymentAccountValidation;
-import bisq.desktop.components.controls.validator.TextMinMaxLengthValidator;
-import bisq.desktop.components.controls.validator.fiat.SepaBicValidator;
-import bisq.desktop.components.controls.validator.fiat.SepaIbanValidator;
-import javafx.beans.property.BooleanProperty;
-import javafx.beans.property.ObjectProperty;
-import javafx.beans.property.SimpleBooleanProperty;
-import javafx.beans.property.SimpleObjectProperty;
-import javafx.beans.property.SimpleStringProperty;
-import javafx.beans.property.StringProperty;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
-import lombok.Getter;
 
-import java.util.ArrayList;
 import java.util.List;
 
-@Getter
-public class SepaInstantFormModel extends FormModel {
-    private final ObservableList<Country> allSepaCountries;
-    private final List<Country> allEuroCountries;
-    private final List<Country> allNonEuroCountries;
-    private final List<Country> acceptedEuroCountries = new ArrayList<>();
-    private final List<Country> acceptedNonEuroCountries = new ArrayList<>();
-    private final ObjectProperty<Country> selectedCountryOfBank = new SimpleObjectProperty<>();
-    private final BooleanProperty countryErrorVisible = new SimpleBooleanProperty();
-    private final BooleanProperty acceptedCountriesErrorVisible = new SimpleBooleanProperty();
-    private final BooleanProperty runValidation = new SimpleBooleanProperty();
-    private final StringProperty holderName = new SimpleStringProperty();
-    private final StringProperty iban = new SimpleStringProperty();
-    private final StringProperty bic = new SimpleStringProperty();
-
-    private final TextMinMaxLengthValidator holderNameValidator = new TextMinMaxLengthValidator(
-            PaymentAccountValidation.HOLDER_NAME_MIN_LENGTH,
-            PaymentAccountValidation.HOLDER_NAME_MAX_LENGTH);
-    private final SepaIbanValidator sepaIbanValidator = new SepaIbanValidator();
-    private final SepaBicValidator sepaBicValidator = new SepaBicValidator();
-
+public class SepaInstantFormModel extends AbstractSepaFormModel {
     public SepaInstantFormModel(String id,
                                 List<Country> allSepaCountries,
                                 List<Country> allEuroCountries,
                                 List<Country> allNonEuroCountries) {
-        super(id);
-        this.allSepaCountries = FXCollections.observableArrayList(allSepaCountries);
-        this.allEuroCountries = allEuroCountries;
-        this.allNonEuroCountries = allNonEuroCountries;
-        acceptedEuroCountries.addAll(allEuroCountries);
-        acceptedNonEuroCountries.addAll(allNonEuroCountries);
+        super(id, allSepaCountries, allEuroCountries, allNonEuroCountries);
     }
 }
