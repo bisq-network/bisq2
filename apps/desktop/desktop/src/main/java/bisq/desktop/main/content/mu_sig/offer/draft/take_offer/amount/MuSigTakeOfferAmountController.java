@@ -17,13 +17,13 @@
 
 package bisq.desktop.main.content.mu_sig.offer.draft.take_offer.amount;
 
-import bisq.common.monetary.TradeAmount;
 import bisq.common.observable.Pin;
 import bisq.desktop.common.Browser;
 import bisq.desktop.common.threading.UIThread;
 import bisq.desktop.common.utils.KeyHandlerUtil;
 import bisq.desktop.common.view.Controller;
 import bisq.desktop.main.content.mu_sig.offer.draft.take_offer.amount.container.MuSigAmountContainerController;
+import bisq.desktop.navigation.NavigationTarget;
 import bisq.i18n.Res;
 import bisq.offer.Direction;
 import bisq.offer.mu_sig.MuSigOffer;
@@ -52,13 +52,16 @@ public class MuSigTakeOfferAmountController implements Controller {
     private final TakeOfferUseCase takeOfferService;
     private final TakeOfferAmountService takeOfferAmountService;
     private final Consumer<Boolean> navigationButtonsVisibleHandler;
+    private final Consumer<NavigationTarget> closeAndNavigateToHandler;
     private final Set<Pin> pins = new HashSet<>();
 
     public MuSigTakeOfferAmountController(TakeOfferUseCase takeOfferService,
-                                          Consumer<Boolean> navigationButtonsVisibleHandler) {
+                                          Consumer<Boolean> navigationButtonsVisibleHandler,
+                                          Consumer<NavigationTarget> closeAndNavigateToHandler) {
         this.takeOfferService = takeOfferService;
         takeOfferAmountService = takeOfferService.getAmountService();
         this.navigationButtonsVisibleHandler = navigationButtonsVisibleHandler;
+        this.closeAndNavigateToHandler = closeAndNavigateToHandler;
         model = new MuSigTakeOfferAmountModel();
 
         MuSigAmountContainerController muSigAmountComponentsController = new MuSigAmountContainerController(takeOfferService);
@@ -70,6 +73,8 @@ public class MuSigTakeOfferAmountController implements Controller {
         model.setHeadline(takersDisplayDirection.isBuy()
                 ? Res.get("muSig.offer.taker.amount.headline.buyer")
                 : Res.get("muSig.offer.taker.amount.headline.seller"));
+        model.setAmountLimitInfoLink(Res.get("muSig.offer.create.amount.limitInfo.learnMore"));
+        model.setLinkToWikiText(Res.get("muSig.offer.create.amount.limitInfo.overlay.linkToWikiText"));
     }
 
     /* --------------------------------------------------------------------- */
@@ -132,17 +137,26 @@ public class MuSigTakeOfferAmountController implements Controller {
         }
     }
 
+    void onLearnHowToBuildReputation() {
+        closeAndNavigateToHandler.accept(NavigationTarget.BUILD_REPUTATION);
+    }
+
     void onOpenWiki(String url) {
         Browser.open(url);
     }
 
     private void applyAmountLimitInfo() {
-        Optional<TradeAmount> userSpecificTradeAmountLimit = takeOfferAmountService.getUserSpecificTradeAmountLimit();
-        model.getShouldShowAmountLimitInfo().set(userSpecificTradeAmountLimit.isPresent());
-        model.getAmountLimitInfo().set(userSpecificTradeAmountLimit
+        Optional<String> formattedLimit = takeOfferAmountService.getUserSpecificTradeAmountLimit()
                 .map(takeOfferService::toInputAmount)
-                .map(monetary -> AmountFormatter.formatAmountWithCode(monetary, true))
+                .map(monetary -> AmountFormatter.formatAmountWithCode(monetary, true));
+        model.getShouldShowAmountLimitInfo().set(formattedLimit.isPresent());
+        model.getLearnMoreVisible().set(formattedLimit.isPresent());
+        model.getShouldShowHowToBuildReputationButton().set(formattedLimit.isPresent());
+        model.getAmountLimitInfo().set(formattedLimit
                 .map(formatted -> Res.get("muSig.offer.create.amount.limitInfo.buyer", formatted))
+                .orElse(""));
+        model.getAmountLimitInfoOverlayInfo().set(formattedLimit
+                .map(formatted -> Res.get("muSig.offer.create.amount.limitInfo.overlay.buyer", formatted))
                 .orElse(""));
     }
 }
