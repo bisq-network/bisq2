@@ -17,6 +17,7 @@
 
 package bisq.desktop.main.content.mu_sig.offer.draft.amount_components.text_input;
 
+import bisq.common.locale.LocaleRepository;
 import bisq.common.monetary.Coin;
 import bisq.common.monetary.Fiat;
 import bisq.common.monetary.Monetary;
@@ -26,6 +27,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.testfx.api.FxRobot;
 import org.testfx.framework.junit5.Start;
@@ -33,6 +35,7 @@ import org.testfx.util.WaitForAsyncUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,9 +49,13 @@ class MuSigAmountTextInputControllerTest {
     private TextField textField;
     private Button otherFocusTarget;
     private VBox root;
+    private Locale defaultLocale;
 
     @Start
     void start(Stage stage) {
+        defaultLocale = LocaleRepository.getDefaultLocale();
+        LocaleRepository.setDefaultLocale(Locale.US);
+
         controller = new MuSigAmountTextInputController(true, false);
         controller.setUserEditHandler(userEdits::add);
         otherFocusTarget = new Button("elsewhere");
@@ -57,6 +64,11 @@ class MuSigAmountTextInputControllerTest {
         stage.show();
         stage.toFront();
         textField = (TextField) controller.getView().getRoot().lookup(".text-field");
+    }
+
+    @AfterEach
+    void tearDown() {
+        LocaleRepository.setDefaultLocale(defaultLocale);
     }
 
     @Test

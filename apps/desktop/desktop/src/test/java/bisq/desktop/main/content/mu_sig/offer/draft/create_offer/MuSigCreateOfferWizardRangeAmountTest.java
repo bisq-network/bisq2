@@ -23,6 +23,7 @@ import bisq.account.accounts.fiat.ZelleAccountPayload;
 import bisq.account.timestamp.KeyType;
 import bisq.bonded_roles.market_price.MarketPrice;
 import bisq.bonded_roles.market_price.MarketPriceService;
+import bisq.common.locale.LocaleRepository;
 import bisq.common.market.Market;
 import bisq.common.market.MarketRepository;
 import bisq.common.monetary.PriceQuote;
@@ -62,6 +63,7 @@ import org.testfx.framework.junit5.Start;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -87,9 +89,13 @@ class MuSigCreateOfferWizardRangeAmountTest {
     private final MuSigService muSigService = mock(MuSigService.class);
     private MuSigCreateOfferController controller;
     private StackPane applicationRoot;
+    private Locale defaultLocale;
 
     @Start
     void start(Stage stage) {
+        defaultLocale = LocaleRepository.getDefaultLocale();
+        LocaleRepository.setDefaultLocale(Locale.US);
+
         SettingsService settingsService = mock(SettingsService.class);
         Cookie cookie = mock(Cookie.class);
         when(cookie.asBoolean(any())).thenReturn(Optional.empty());
@@ -146,6 +152,7 @@ class MuSigCreateOfferWizardRangeAmountTest {
         WaitForAsyncUtils.waitForFxEvents();
         Transitions.setSettingsService(null);
         Navigation.init(null);
+        LocaleRepository.setDefaultLocale(defaultLocale);
     }
 
     @Test
