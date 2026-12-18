@@ -390,6 +390,9 @@ UI behavior:
 * A **restricted slider track** indicates the user-specific limit within that base
   range.
 * Slider interaction is capped at the user-specific limit.
+* The tooltips of the two displayed limits show the USD equivalents of the pre-user range:
+  its quote side (the fiat side in Bitcoin-Fiat markets, the Bitcoin side otherwise) valued
+  at the market rates.
 * Contextual information is shown in the UI and a detailed explanation can be opened in
   an overlay view.
 

@@ -33,7 +33,6 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.fxmisc.easybind.EasyBind;
 import org.fxmisc.easybind.Subscription;
@@ -47,8 +46,7 @@ public class MuSigTakeOfferAmountView extends View<StackPane, MuSigTakeOfferAmou
 
     private final Label headlineLabel, amountLimitInfo, amountLimitInfoOverlayInfo, linkToWikiText, warningIcon;
     private final Hyperlink learnMore, linkToWiki;
-    @Getter
-    private final VBox overlay;
+    private final WizardOverlay overlay;
     private final Button learnHowToBuildReputation, closeOverlayButton;
     private final HBox amountLimitInfoHBox, learnHowToBuildReputationBox;
     private final VBox content;
@@ -88,7 +86,7 @@ public class MuSigTakeOfferAmountView extends View<StackPane, MuSigTakeOfferAmou
         learnMore.setMinWidth(Hyperlink.USE_PREF_SIZE);
 
         amountLimitInfoHBox = new HBox(2.5, warningIcon, amountLimitInfo, learnMore);
-        amountLimitInfoHBox.setAlignment(Pos.TOP_CENTER);
+        amountLimitInfoHBox.setAlignment(Pos.CENTER);
 
 
         // Amount limit overlay
@@ -135,17 +133,12 @@ public class MuSigTakeOfferAmountView extends View<StackPane, MuSigTakeOfferAmou
         warningIcon.visibleProperty().bind(model.getShouldShowWarningIcon());
         warningIcon.managedProperty().bind(model.getShouldShowWarningIcon());
 
-        subscriptions.add(EasyBind.subscribe(model.getIsOverlayVisible(), isOverlayVisible -> {
-            if (isOverlayVisible) {
-                root.setOnKeyPressed(controller::onKeyPressedWhileShowingOverlay);
-            } else {
-                root.setOnKeyPressed(null);
-            }
-        }));
+        subscriptions.add(EasyBind.subscribe(model.getIsOverlayVisible(), isOverlayVisible ->
+                overlay.updateOverlayVisibility(content, isOverlayVisible, controller::onKeyPressedWhileShowingOverlay)));
 
         learnMore.setOnAction(e -> controller.onShowOverlay());
         linkToWiki.setOnAction(e -> controller.onOpenWiki(linkToWiki.getText()));
-        //learnHowToBuildReputation.setOnAction(e -> controller.onLearnHowToBuildReputation());
+        learnHowToBuildReputation.setOnAction(e -> controller.onLearnHowToBuildReputation());
         closeOverlayButton.setOnAction(e -> controller.onCloseOverlay());
     }
 
