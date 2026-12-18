@@ -47,6 +47,15 @@ public class MuSigAmountTextInputController implements Controller {
     private final Set<Subscription> subscriptions = new HashSet<>();
     @Nullable
     private Consumer<Optional<Monetary>> userEditHandler;
+    @Nullable
+    private Consumer<Monetary> userCommitHandler;
+    // The last parsed typed value of the current edit session; consumed by the commit on focus
+    // loss. Programmatic amounts never populate it.
+    private Optional<Monetary> pendingUserEdit = Optional.empty();
+    // True from the first typed change until the focus leaves the field, also while the text is
+    // empty or does not parse; protects the field from programmatic renders during the edit.
+    private boolean editInProgress;
+    private boolean userInputApplied = true;
 
     public MuSigAmountTextInputController(boolean isFixedAmount,
                                           boolean isLeftSideRangeAmount) {
@@ -60,11 +69,12 @@ public class MuSigAmountTextInputController implements Controller {
 
             // The commit on focus loss or Enter. The typed text already reached the domain
             // through the filter, so the value to render is the amount the domain settled on,
-            // which may have been clamped while the field was still being edited.
+            // which may have been clamped while the field was still being edited. An input the
+            // consumer could not apply renders no amount.
             @Override
             public Monetary fromString(String inputText) {
                 model.getInputText().set(inputText);
-                return model.getAmount().get();
+                return userInputApplied ? model.getAmount().get() : null;
             }
         };
 
@@ -100,7 +110,14 @@ public class MuSigAmountTextInputController implements Controller {
     public void onActivate() {
         subscriptions.add(EasyBind.subscribe(model.getFocusedProperty(), focused -> {
             if (!focused) {
-                renderAuthoritativeAmount();
+                // The commit hands the domain the completed edit and reads its answer back through
+                // setAmount before the field is re-rendered from it.
+                commitPendingUserEdit();
+                if (userInputApplied) {
+                    renderAuthoritativeAmount();
+                } else {
+                    showNoAmount();
+                }
             }
         }));
         subscriptions.add(EasyBind.subscribe(model.getAmount(), amount -> {
@@ -110,9 +127,10 @@ public class MuSigAmountTextInputController implements Controller {
 
                 boolean wasEditable = model.getEditable().get();
                 model.getEditable().set(true);
-                // The focus guard protects an in-progress edit; a field that was not editable
-                // has none, and skipping the render there would leave it empty after seeding.
-                if (!model.getFocusedProperty().get() || !wasEditable) {
+                // Only an edit in progress is protected from the render. The focus alone is not
+                // the criterion: a field that just gained the focus already reports it while the
+                // other endpoint's commit is still updating this one, and it must show that value.
+                if (userInputApplied && (!editInProgress || !wasEditable)) {
                     model.getTextFormatter().setValue(amount);
                 }
             } else {
@@ -123,6 +141,8 @@ public class MuSigAmountTextInputController implements Controller {
                 model.getCode().set("");
                 model.getEditable().set(false);
                 model.getTextFormatter().setValue(null);
+                pendingUserEdit = Optional.empty();
+                editInProgress = false;
             }
         }));
     }
@@ -131,6 +151,8 @@ public class MuSigAmountTextInputController implements Controller {
     public void onDeactivate() {
         subscriptions.forEach(Subscription::unsubscribe);
         subscriptions.clear();
+        pendingUserEdit = Optional.empty();
+        editInProgress = false;
     }
 
 
@@ -149,6 +171,33 @@ public class MuSigAmountTextInputController implements Controller {
     // even though the amount property does not change, and registering delivers nothing.
     public void setUserEditHandler(@Nullable Consumer<Optional<Monetary>> handler) {
         userEditHandler = handler;
+    }
+
+    // The completed edit: fires once when the focus leaves the field, with the last typed value
+    // that parsed. A field left empty, an edit from before a deactivation, or a value in a
+    // currency the field no longer shows commits nothing.
+    public void setUserCommitHandler(@Nullable Consumer<Monetary> handler) {
+        userCommitHandler = handler;
+    }
+
+    // A consumer that keeps its previous amount when an input cannot be applied (e.g. a cleared
+    // field) reports false here; the field then shows no amount instead of one the consumer does
+    // not use. When it reports true again, the field shows the current amount, also when the
+    // amount itself did not change (an equal value publishes no new amount). An edit in progress
+    // is left alone in both directions.
+    public void setUserInputApplied(boolean applied) {
+        boolean wasApplied = userInputApplied;
+        userInputApplied = applied;
+        if (editInProgress || applied == wasApplied) {
+            return;
+        }
+        Monetary amount = model.getAmount().get();
+        if (!applied) {
+            showNoAmount();
+        } else if (amount != null) {
+            model.getTextFormatter().setValue(null);
+            model.getTextFormatter().setValue(amount);
+        }
     }
 
     public void setSumOfNumChars(int value) {
@@ -192,6 +241,17 @@ public class MuSigAmountTextInputController implements Controller {
         }
     }
 
+    // Setting the formatter to null renders an empty field only when its value changes; text typed
+    // after an earlier empty render needs the round trip through the current amount.
+    private void showNoAmount() {
+        TextFormatter<Monetary> textFormatter = model.getTextFormatter();
+        Monetary amount = model.getAmount().get();
+        if (textFormatter.getValue() == null && amount != null) {
+            textFormatter.setValue(amount);
+        }
+        textFormatter.setValue(null);
+    }
+
     private String formatAmount(Monetary amount) {
         if (amount != null) {
             // XMR has precision of 12, but we only show 8 decimal places
@@ -207,17 +267,32 @@ public class MuSigAmountTextInputController implements Controller {
     }
 
     private void parseAndApplyAmount(String inputText) {
+        // The raw text is recorded whether or not it parses, so the focus-loss render compares
+        // against what the field really shows (an emptied field must be re-rendered too).
+        model.getInputText().set(inputText);
+        editInProgress = true;
         try {
             Monetary amount = parse(inputText);
-            model.getInputText().set(inputText);
+            pendingUserEdit = Optional.of(amount);
             model.getAmount().set(amount);
             if (userEditHandler != null) {
                 userEditHandler.accept(Optional.of(amount));
             }
         } catch (Exception ignore) {
+            pendingUserEdit = Optional.empty();
             if (userEditHandler != null) {
                 userEditHandler.accept(Optional.empty());
             }
+        }
+    }
+
+    private void commitPendingUserEdit() {
+        Optional<Monetary> userEdit = pendingUserEdit;
+        pendingUserEdit = Optional.empty();
+        editInProgress = false;
+        if (userCommitHandler != null) {
+            userEdit.filter(amount -> amount.getCode().equals(model.getCode().get()))
+                    .ifPresent(userCommitHandler);
         }
     }
 }
