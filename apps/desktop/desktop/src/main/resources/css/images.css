@@ -724,6 +724,10 @@
     -fx-image: url("/images/payment/interac-etransfer.png");
 }
 
+#MB_WAY {
+    -fx-image: url("/images/payment/mb-way.png");
+}
+
 #MERCADO_PAGO {
     -fx-image: url("/images/payment/mercado-pago.png");
 }

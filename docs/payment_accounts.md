@@ -168,6 +168,18 @@
 
 ---
 
+## MB WAY
+
+**Availability:** Portugal only
+**Currency:** Euros (EUR)
+**Overview:** Mobile-based instant transfers commonly used for person-to-person payments in Portugal.
+**Chargeback risk:** **LOW**
+
+**Required input:** Phone number
+**Optional data:** None
+
+---
+
 ## MercadoPago
 
 **Availability:** Latin America (country-dependent)

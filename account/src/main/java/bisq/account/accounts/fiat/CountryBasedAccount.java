@@ -75,6 +75,7 @@ public abstract class CountryBasedAccount<P extends CountryBasedAccountPayload> 
                 case INTERACETRANSFERACCOUNT -> InteracETransferAccount.fromProto(proto);
                 case HALCASHACCOUNT -> HalCashAccount.fromProto(proto);
                 case PIN4ACCOUNT -> Pin4Account.fromProto(proto);
+                case MBWAYACCOUNT -> MbWayAccount.fromProto(proto);
                 case FASTERPAYMENTSACCOUNT -> FasterPaymentsAccount.fromProto(proto);
                 case IMPSACCOUNT -> ImpsAccount.fromProto(proto);
                 case NEFTACCOUNT -> NeftAccount.fromProto(proto);
