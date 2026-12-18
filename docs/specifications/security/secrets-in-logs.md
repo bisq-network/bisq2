@@ -68,6 +68,9 @@ payment account data. On a node without the API, the EC private keys were not in
    that its profiles cannot be linked.
 6. The node does not log bridge lines (see `docs/specifications/network/tor-startup.md`). The log which Tor writes
    itself is outside these rules; that specification describes what it contains.
+7. **gRPC frames.** The logger `io.grpc.netty` of the Netty transport of gRPC logs at info level or above, also when
+   the log level of the node is debug or trace. At debug level it writes the headers and the start of each data frame
+   as hex, and the requests to the wallet daemon contain the wallet password and the seed words.
 
 ## Reasons
 
@@ -83,6 +86,9 @@ payment account data. On a node without the API, the EC private keys were not in
   they do not contain a secret: the error replies to `AUTHENTICATE` and `ADD_ONION` are fixed texts without the
   password, the cookie or the key (checked in the source of Tor 0.4.9). Bisq does not subscribe to events which carry
   secrets.
+
+- Rule 7 limits the level of the logger instead of hiding parts of a frame. The frames are binary protobuf, so there
+  is no list of public parts, and the frame log does not help support.
 
 ## Log files of earlier versions
 
