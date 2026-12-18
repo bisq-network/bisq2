@@ -22,6 +22,7 @@ import bisq.account.accounts.util.AccountUtils;
 import bisq.account.payment_method.PaymentMethod;
 import bisq.account.payment_method.PaymentMethodSpec;
 import bisq.account.payment_method.PaymentRail;
+import bisq.account.payment_method.fiat.FiatPaymentRail;
 import bisq.offer.mu_sig.MuSigOffer;
 import bisq.offer.options.AccountOption;
 import bisq.offer.options.OfferOptionUtil;
@@ -100,7 +101,8 @@ public class PaymentMethodSelectionService {
 
     // A compatibility dimension applies only when the offer's AccountOption carries entries for
     // it; an empty list imposes no restriction (non-country and non-bank payment methods store
-    // empty lists by construction).
+    // empty lists by construction). A same bank offer always restricts the bank: without an
+    // accepted bank the banks cannot be compared and no account is compatible.
     static List<AccountCompatibilityMismatch> findIncompatibilities(Account<?, ?> account, AccountOption accountOption) {
         List<AccountCompatibilityMismatch> mismatches = new ArrayList<>();
         List<String> acceptedCountryCodes = accountOption.getAcceptedCountryCodes();
@@ -114,12 +116,12 @@ public class PaymentMethodSelectionService {
             }
         }
         List<String> acceptedBanks = accountOption.getAcceptedBanks();
-        if (!acceptedBanks.isEmpty()) {
-            Optional<String> bankId = AccountUtils.getBankId(account.getAccountPayload());
-            if (bankId.isEmpty() || !acceptedBanks.contains(bankId.get())) {
+        if (!acceptedBanks.isEmpty() || accountOption.getPaymentMethod().getPaymentRail() == FiatPaymentRail.SAME_BANK) {
+            Optional<String> bank = AccountUtils.findBankIdentifier(account.getAccountPayload());
+            if (bank.isEmpty() || acceptedBanks.stream().noneMatch(bank.get()::equalsIgnoreCase)) {
                 mismatches.add(new AccountCompatibilityMismatch(account,
                         AccountCompatibilityMismatch.Dimension.BANK,
-                        bankId,
+                        bank,
                         acceptedBanks));
             }
         }

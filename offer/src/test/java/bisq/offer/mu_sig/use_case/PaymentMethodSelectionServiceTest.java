@@ -20,6 +20,8 @@ package bisq.offer.mu_sig.use_case;
 import bisq.account.accounts.Account;
 import bisq.account.accounts.fiat.CountryBasedAccountPayload;
 import bisq.account.accounts.fiat.BankAccountPayload;
+import bisq.account.accounts.fiat.SameBankAccountPayload;
+import bisq.account.accounts.util.AccountUtils;
 import bisq.account.payment_method.PaymentMethodSpec;
 import bisq.common.locale.Country;
 import bisq.offer.mu_sig.MuSigOffer;
@@ -153,6 +155,110 @@ public class PaymentMethodSelectionServiceTest {
                 List.of(accountOption(bankMethod, List.of(), List.of("PSK"))));
 
         assertEquals(List.of(pskAccount), service.loadAccountsForOffer(offer).accountsForMarket());
+    }
+
+    // The account form has no bank ID for Brazil. There the bank name identifies the bank.
+    @Test
+    public void sameBankOfferOfACountryWithoutBankIdFiltersAccountsOfOtherBanks() {
+        Market market = MarketRepository.getUSDBitcoinMarket();
+        PaymentMethod<?> sameBankMethod = FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.SAME_BANK);
+        SameBankAccountPayload makersPayload = sameBankAccountPayload("BR", Optional.of("Banco do Brasil"));
+        Account<?, ?> accountAtTheSameBank = createAccount(sameBankMethod,
+                sameBankAccountPayload("BR", Optional.of("banco do brasil")));
+        Account<?, ?> accountAtAnotherBank = createAccount(sameBankMethod,
+                sameBankAccountPayload("BR", Optional.of("Itau")));
+
+        FakeAccountsProvider accountsProvider = new FakeAccountsProvider();
+        accountsProvider.put(market, List.of(accountAtTheSameBank, accountAtAnotherBank));
+        PaymentMethodSelectionService service = new PaymentMethodSelectionService(accountsProvider);
+
+        MuSigOffer offer = offerWith(market,
+                List.of(specOf(sameBankMethod)),
+                List.of(accountOption(sameBankMethod, List.of(), AccountUtils.getAcceptedBanks(makersPayload))));
+
+        assertEquals(List.of("Banco do Brasil"), AccountUtils.getAcceptedBanks(makersPayload));
+        assertEquals(List.of(accountAtTheSameBank), service.loadAccountsForOffer(offer).accountsForMarket());
+    }
+
+    // The account form has neither a bank ID nor a bank name for Sweden. Without an identifier the banks cannot be
+    // compared, so no account matches.
+    @Test
+    public void sameBankOfferWithoutAcceptedBanksMatchesNoAccount() {
+        Market market = MarketRepository.getUSDBitcoinMarket();
+        PaymentMethod<?> sameBankMethod = FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.SAME_BANK);
+        SameBankAccountPayload makersPayload = sameBankAccountPayload("SE", Optional.empty());
+        Account<?, ?> account = createAccount(sameBankMethod, sameBankAccountPayload("SE", Optional.empty()));
+
+        FakeAccountsProvider accountsProvider = new FakeAccountsProvider();
+        accountsProvider.put(market, List.of(account));
+        PaymentMethodSelectionService service = new PaymentMethodSelectionService(accountsProvider);
+
+        MuSigOffer offer = offerWith(market,
+                List.of(specOf(sameBankMethod)),
+                List.of(accountOption(sameBankMethod, List.of(), AccountUtils.getAcceptedBanks(makersPayload))));
+
+        OfferAccounts offerAccounts = service.loadAccountsForOffer(offer);
+        assertTrue(offerAccounts.accountsForMarket().isEmpty());
+        AccountCompatibilityMismatch mismatch = offerAccounts.incompatibleAccountsByPaymentMethod().get(sameBankMethod).get(0);
+        assertSame(account, mismatch.account());
+        assertEquals(AccountCompatibilityMismatch.Dimension.BANK, mismatch.dimension());
+    }
+
+    // An account with a bank is not compatible either: the list is no "any bank" for a same bank offer.
+    @Test
+    public void sameBankOfferWithoutAcceptedBanksDoesNotMatchAnAccountWithABank() {
+        Market market = MarketRepository.getUSDBitcoinMarket();
+        PaymentMethod<?> sameBankMethod = FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.SAME_BANK);
+        Account<?, ?> account = createAccount(sameBankMethod, sameBankAccountPayload("BR", Optional.of("Itau")));
+
+        FakeAccountsProvider accountsProvider = new FakeAccountsProvider();
+        accountsProvider.put(market, List.of(account));
+        PaymentMethodSelectionService service = new PaymentMethodSelectionService(accountsProvider);
+
+        MuSigOffer offer = offerWith(market,
+                List.of(specOf(sameBankMethod)),
+                List.of(accountOption(sameBankMethod, List.of(), List.of())));
+
+        OfferAccounts offerAccounts = service.loadAccountsForOffer(offer);
+        assertTrue(offerAccounts.accountsForMarket().isEmpty());
+        AccountCompatibilityMismatch mismatch = offerAccounts.incompatibleAccountsByPaymentMethod().get(sameBankMethod).get(0);
+        assertEquals(Optional.of("Itau"), mismatch.accountValue());
+        assertTrue(mismatch.acceptedValues().isEmpty());
+    }
+
+    @Test
+    public void sameBankOfferDoesNotMatchAnAccountWithoutBankIdentifier() {
+        Market market = MarketRepository.getUSDBitcoinMarket();
+        PaymentMethod<?> sameBankMethod = FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.SAME_BANK);
+        Account<?, ?> account = createAccount(sameBankMethod, sameBankAccountPayload("BR", Optional.empty()));
+
+        FakeAccountsProvider accountsProvider = new FakeAccountsProvider();
+        accountsProvider.put(market, List.of(account));
+        PaymentMethodSelectionService service = new PaymentMethodSelectionService(accountsProvider);
+
+        MuSigOffer offer = offerWith(market,
+                List.of(specOf(sameBankMethod)),
+                List.of(accountOption(sameBankMethod, List.of(), List.of("Itau"))));
+
+        assertTrue(service.loadAccountsForOffer(offer).accountsForMarket().isEmpty());
+    }
+
+    // Other payment methods store no accepted banks. For them an empty list is no restriction.
+    @Test
+    public void offerOfAnotherPaymentMethodWithoutAcceptedBanksMatchesTheAccount() {
+        Market market = MarketRepository.getUSDBitcoinMarket();
+        PaymentMethod<?> bankMethod = FiatPaymentMethod.fromPaymentRail(FiatPaymentRail.NATIONAL_BANK);
+        Account<?, ?> account = createBankAccount(bankMethod, "PSK");
+
+        FakeAccountsProvider accountsProvider = new FakeAccountsProvider();
+        accountsProvider.put(market, List.of(account));
+        PaymentMethodSelectionService service = new PaymentMethodSelectionService(accountsProvider);
+
+        MuSigOffer offer = offerWith(market,
+                List.of(specOf(bankMethod)),
+                List.of(accountOption(bankMethod, List.of(), List.of())));
+
+        assertEquals(List.of(account), service.loadAccountsForOffer(offer).accountsForMarket());
     }
 
     @Test
@@ -294,6 +400,7 @@ public class PaymentMethodSelectionServiceTest {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static Account<?, ?> createBankAccount(PaymentMethod<?> paymentMethod, String bankId) {
         BankAccountPayload payload = mock(BankAccountPayload.class);
+        when(payload.getCountryCode()).thenReturn("AT");
         when(payload.getBankId()).thenReturn(Optional.of(bankId));
         Account account = mock(Account.class);
         when(account.getPaymentMethod()).thenReturn(paymentMethod);
@@ -319,5 +426,27 @@ public class PaymentMethodSelectionServiceTest {
         Account account = mock(Account.class);
         when(account.getPaymentMethod()).thenReturn(paymentMethod);
         return account;
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static Account<?, ?> createAccount(PaymentMethod<?> paymentMethod, SameBankAccountPayload payload) {
+        Account account = mock(Account.class);
+        when(account.getPaymentMethod()).thenReturn(paymentMethod);
+        when(account.getAccountPayload()).thenAnswer(invocation -> payload);
+        return account;
+    }
+
+    private static SameBankAccountPayload sameBankAccountPayload(String countryCode, Optional<String> bankName) {
+        return new SameBankAccountPayload("id",
+                countryCode,
+                "USD",
+                Optional.of("Holder"),
+                Optional.empty(),
+                bankName,
+                Optional.empty(),
+                Optional.empty(),
+                "1234567",
+                Optional.empty(),
+                Optional.empty());
     }
 }
