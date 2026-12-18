@@ -35,9 +35,14 @@ public class LogSetup {
     private static final String STDERR_APPENDER_NAME = "STDERR_APPENDER";
     private static Logger logbackLogger;
     public static final Level DEFAULT_LOG_LEVEL = Level.INFO;
+    // At DEBUG the frame logger of gRPC's shaded Netty writes request headers and bodies as hex, which includes the
+    // wallet password and the seed words
+    private static final String GRPC_NETTY_LOGGER_NAME = "io.grpc.netty";
 
     public static void setLevel(Level logLevel) {
         logbackLogger.setLevel(logLevel);
+        Level grpcNettyLevel = logLevel.isGreaterOrEqual(Level.INFO) ? logLevel : Level.INFO;
+        logbackLogger.getLoggerContext().getLogger(GRPC_NETTY_LOGGER_NAME).setLevel(grpcNettyLevel);
     }
 
     public static void setup(String fileName) {
@@ -153,6 +158,6 @@ public class LogSetup {
 
         logbackLogger = loggerContext.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
         logbackLogger.addAppender(appender);
-        logbackLogger.setLevel(logLevel);
+        setLevel(logLevel);
     }
 }
