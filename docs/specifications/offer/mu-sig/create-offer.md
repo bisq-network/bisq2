@@ -223,3 +223,34 @@ Additionally:
 
 * Contextual information is shown in the UI
 * A detailed explanation can be opened in an overlay view
+
+---
+
+### Review and handoff
+
+The create-offer use case ends at the review step. When the review step opens, the use case
+hands over the parts from which the offer is built (`CreateOfferUseCase.getHandoff`), and the
+review step shows them and publishes the offer through `MuSigService`:
+
+* a new offer ID
+* the offer direction, derived from the display direction and the market (see Direction)
+* the market, the amount specification and the price specification of the draft
+* the selected payment methods, ordered by the name of the payment rail
+* one account option for each selected payment account. It contains the payment method, the
+  country and bank data of the account, and the salted account ID and the salted account
+  payload hash, both computed with the offer ID of this handoff
+* exactly one collateral option with the default security deposit for the buyer and the seller
+
+Together with these parts the use case hands over the snapshot of the draft from which it built
+them. The review step shows the values of this snapshot, for example the names of the selected
+accounts.
+
+Rules:
+
+* The snapshot is taken in one synchronized read of the draft. The direction, the market, the
+  specifications, the payment methods and the account options are built from it.
+* No parts are handed over while the draft has no market, direction, amount or resolved price,
+  or while no payment account is selected.
+* Every handoff has its own offer ID. The salted values of the account options depend on it, so
+  the same account has other salted values in every offer.
+* The offer parts do not contain the account ID or the account payload.
