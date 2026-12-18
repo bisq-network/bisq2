@@ -38,7 +38,6 @@ import bisq.desktop.common.utils.FileChooserUtil;
 import bisq.desktop.components.containers.BisqGridPane;
 import bisq.desktop.components.containers.Spacer;
 import bisq.desktop.components.controls.BisqTooltip;
-import bisq.desktop.components.controls.BusyAnimation;
 import bisq.i18n.Res;
 import bisq.network.p2p.node.transport.TorTransportService;
 import bisq.settings.DontShowAgainKey;
@@ -178,7 +177,6 @@ public abstract class Overlay<T extends Overlay<T>> {
     protected final double buttonDistance = 20;
 
     protected boolean showReportErrorButtons;
-    private boolean showBusyAnimation;
     protected boolean hideCloseButton;
     protected boolean isDisplayed;
     protected boolean useBgEffect = true;
@@ -241,10 +239,6 @@ public abstract class Overlay<T extends Overlay<T>> {
             }
 
             addHeadLine();
-
-            if (showBusyAnimation) {
-                addBusyAnimation();
-            }
 
             addContent();
 
@@ -589,11 +583,6 @@ public abstract class Overlay<T extends Overlay<T>> {
 
     public T maxMessageLength(int maxChar) {
         this.maxChar = maxChar;
-        return cast();
-    }
-
-    public T showBusyAnimation() {
-        this.showBusyAnimation = true;
         return cast();
     }
 
@@ -1077,14 +1066,6 @@ public abstract class Overlay<T extends Overlay<T>> {
         GridPane.setMargin(buttons, new Insets(buttonDistance, 0, 0, 0));
         gridPane.add(buttons, 0, gridPane.getRowCount(), 2, 1);
 
-    }
-
-    protected void addBusyAnimation() {
-        BusyAnimation busyAnimation = new BusyAnimation();
-        GridPane.setHalignment(busyAnimation, HPos.CENTER);
-        GridPane.setRowIndex(busyAnimation, gridPane.getRowCount());
-        GridPane.setColumnSpan(busyAnimation, 2);
-        gridPane.getChildren().add(busyAnimation);
     }
 
     protected void addDontShowAgainCheckBox(boolean isChecked) {
