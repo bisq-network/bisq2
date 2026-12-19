@@ -56,6 +56,7 @@ import bisq.offer.amount.spec.QuoteSideRangeAmountSpec;
 import bisq.offer.price.spec.FixPriceSpec;
 import bisq.offer.price.spec.FloatPriceSpec;
 import bisq.offer.price.spec.MarketPriceSpec;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
@@ -67,6 +68,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
+import static bisq.offer.mu_sig.use_case.MarketPriceSnapshotStubs.deriveSnapshotFromQuoteStubs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -1696,6 +1698,11 @@ public class TakeOfferUseCaseTest {
         Account account = mock(Account.class);
         when(account.getPaymentMethod()).thenReturn(paymentMethod);
         return account;
+    }
+
+    @BeforeEach
+    void deriveTheSnapshotFromTheQuoteStubs() {
+        deriveSnapshotFromQuoteStubs(marketPriceService);
     }
 
     private TakeOfferUseCase createUseCase() {

@@ -27,6 +27,13 @@ A node gets market prices from three sources:
 4. An oracle node publishes only the prices which it accepted from the response of its price node. So an oracle node
    of this version does not publish a price which breaks rule 1.
 5. Code which uses the market prices of the node does not need its own check of rule 1.
+6. The node keeps a snapshot of its market prices: all prices as one unmodifiable map, which each update replaces in
+   one step before the observers of the market prices are notified. A reader of the snapshot gets all prices of one
+   update or none of them.
+7. The rates of the MuSig amount limits (the BTC/USD price and the price of the offer's fiat market) are read from one
+   snapshot.
+8. Code outside the store of the market prices cannot change them. The observable map of the market prices which the
+   service hands out is read-only: each method which would change it throws an exception.
 
 ## Reasons
 
@@ -45,6 +52,18 @@ A node gets market prices from three sources:
 - Rule 4: the oracle data reaches all nodes. Skipping an invalid price before publication keeps it out of the network.
 - Rule 5: before these rules, some code filtered such prices and other code did not. The maker's check of the seller's
   reputation did not filter them and accepted the taker (rule 1, example).
+- Rule 6 and 7: the prices are written by other threads than the ones which read them. Two separate lookups can fall on
+  both sides of an update: the BTC/USD price from before it and the BTC/EUR price from after it. The euro value of a USD
+  limit then comes from two prices which the node never had at the same time, and an amount can pass a limit which both
+  the old and the new prices refuse.
+- Rule 6 does not make the prices of two markets equally recent: the node applies each market by its timestamp, so a
+  market keeps its older price when an update has no newer one for it.
+- Rule 7 covers only the MuSig amount limits. Other code which combines the prices of two markets still looks up each
+  market separately, for example the conversions between USD and another fiat currency, the Bisq Easy amount limits
+  and the maker's check of the seller's reputation.
+- Rule 8: the store keeps the prices twice, as the snapshot and as the observable map. A change of the observable map
+  alone, for example a call of its clear method, would leave the snapshot and the persisted prices unchanged, and the
+  next update would not repair it if its prices are not newer. Only the store changes both together.
 
 ## Compatibility
 

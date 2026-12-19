@@ -63,6 +63,14 @@ public class ObservableHashMap<K, V> implements Map<K, V>, ReadOnlyObservableMap
         return Collections.unmodifiableMap(map);
     }
 
+    /**
+     * A view which shows all changes of this map but cannot change it. Hand it out where only this class should change
+     * the map.
+     */
+    public ReadOnlyObservableMap<K, V> asReadOnly() {
+        return new ReadOnlyObservableMapView<>(this);
+    }
+
     public Pin addObserver(HashMapObserver<K, V> observer) {
         observers.add(observer);
         observer.putAll(map);

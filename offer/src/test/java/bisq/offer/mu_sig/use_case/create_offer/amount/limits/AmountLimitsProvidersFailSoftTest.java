@@ -43,6 +43,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import static bisq.offer.mu_sig.use_case.MarketPriceSnapshotStubs.deriveSnapshotFromQuoteStubs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -67,6 +68,7 @@ public class AmountLimitsProvidersFailSoftTest {
     @BeforeEach
     void setUp() {
         marketPriceService = mock(MarketPriceService.class);
+        deriveSnapshotFromQuoteStubs(marketPriceService);
         when(marketPriceService.findMarketPriceQuote(any())).thenAnswer(invocation ->
                 Optional.ofNullable(quotes.get(invocation.getArgument(0, Market.class))));
 
