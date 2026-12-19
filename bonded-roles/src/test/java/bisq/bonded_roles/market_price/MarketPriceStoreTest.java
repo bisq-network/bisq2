@@ -24,7 +24,10 @@ import bisq.i18n.Res;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -68,6 +71,25 @@ class MarketPriceStoreTest {
         assertThat(store.getMarketPriceSnapshot()).containsOnlyKeys(MarketRepository.getUSDBitcoinMarket());
         assertThat(store.getMarketPriceSnapshot().get(MarketRepository.getUSDBitcoinMarket()).getPriceQuote())
                 .isEqualTo(usdPrice.getPriceQuote());
+    }
+
+    @Test
+    void copyForPersistenceHoldsAllLoadedPricesWhileTheObservableMapIsUpdated() throws UnresolvableProtobufException {
+        MarketPrice usdPrice = marketPrice(PriceQuote.fromFiatPrice(60000, "USD"));
+        MarketPrice eurPrice = marketPrice(PriceQuote.fromFiatPrice(55000, "EUR"));
+        MarketPriceStore persisted = new MarketPriceStore();
+        persisted.putAllMarketPrices(Map.of(usdPrice.getMarket(), usdPrice, eurPrice.getMarket(), eurPrice));
+        MarketPriceStore store = new MarketPriceStore();
+        List<Set<String>> persistedMarketsSeenByObserver = new ArrayList<>();
+        store.getMarketPriceByCurrencyMap().addObserver(() -> persistedMarketsSeenByObserver.add(
+                Set.copyOf(store.getClone().toProto(false).getMarketPriceByCurrencyMapMap().keySet())));
+        persistedMarketsSeenByObserver.clear();
+
+        store.applyPersisted(MarketPriceStore.fromProto(persisted.toProto(false)));
+
+        assertThat(persistedMarketsSeenByObserver).isNotEmpty()
+                .allSatisfy(markets -> assertThat(markets)
+                        .containsOnly(usdPrice.getMarket().getMarketCodes(), eurPrice.getMarket().getMarketCodes()));
     }
 
     private static MarketPrice marketPrice(PriceQuote priceQuote) {
