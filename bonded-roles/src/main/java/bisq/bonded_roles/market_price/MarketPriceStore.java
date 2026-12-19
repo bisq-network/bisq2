@@ -21,6 +21,7 @@ import bisq.common.market.Market;
 import bisq.common.market.MarketRepository;
 import bisq.common.observable.Observable;
 import bisq.common.observable.map.ObservableHashMap;
+import bisq.common.observable.map.ReadOnlyObservableMap;
 import bisq.common.proto.ProtoResolver;
 import bisq.common.proto.ProtobufUtils;
 import bisq.common.proto.UnresolvableProtobufException;
@@ -41,7 +42,11 @@ import java.util.stream.Collectors;
 @NoArgsConstructor(access = AccessLevel.PACKAGE)
 @Slf4j
 final class MarketPriceStore implements PersistableStore<MarketPriceStore> {
+    @Getter(AccessLevel.NONE)
     private final ObservableHashMap<Market, MarketPrice> marketPriceByCurrencyMap = new ObservableHashMap<>();
+    // Only the store changes the prices, so that the snapshot and the observable map always hold the same prices.
+    private final ReadOnlyObservableMap<Market, MarketPrice> readOnlyMarketPriceByCurrencyMap =
+            marketPriceByCurrencyMap.asReadOnly();
     private final Observable<Market> selectedMarket = new Observable<>(MarketRepository.getDefaultBtcFiatMarket());
     // All market prices as one unmodifiable map. It is replaced in one step before the observable map changes, so a
     // reader of the snapshot never sees a part of an update.
@@ -118,7 +123,7 @@ final class MarketPriceStore implements PersistableStore<MarketPriceStore> {
 
     @Override
     public void applyPersisted(MarketPriceStore persisted) {
-        Map<Market, MarketPrice> map = persisted.getMarketPriceByCurrencyMap().entrySet().stream()
+        Map<Market, MarketPrice> map = persisted.getReadOnlyMarketPriceByCurrencyMap().entrySet().stream()
                 .peek(e -> e.getValue().setSource(MarketPrice.Source.PERSISTED))
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
         marketPriceSnapshot = Map.copyOf(map);

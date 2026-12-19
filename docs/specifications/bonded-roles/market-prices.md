@@ -32,6 +32,8 @@ A node gets market prices from three sources:
    update or none of them.
 7. The rates of the MuSig amount limits (the BTC/USD price and the price of the offer's fiat market) are read from one
    snapshot.
+8. Code outside the store of the market prices cannot change them. The observable map of the market prices which the
+   service hands out is read-only: each method which would change it throws an exception.
 
 ## Reasons
 
@@ -59,6 +61,9 @@ A node gets market prices from three sources:
 - Rule 7 covers only the MuSig amount limits. Other code which combines the prices of two markets still looks up each
   market separately, for example the conversions between USD and another fiat currency, the Bisq Easy amount limits
   and the maker's check of the seller's reputation.
+- Rule 8: the store keeps the prices twice, as the snapshot and as the observable map. A change of the observable map
+  alone, for example a call of its clear method, would leave the snapshot and the persisted prices unchanged, and the
+  next update would not repair it if its prices are not newer. Only the store changes both together.
 
 ## Compatibility
 

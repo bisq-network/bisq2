@@ -125,6 +125,22 @@ class DefaultMarketPriceServiceTest {
     }
 
     @Test
+    void observableMapCannotBeChangedByItsReaders() {
+        long now = System.currentTimeMillis();
+        MarketPrice usdPrice = marketPrice(PriceQuote.fromFiatPrice(60000, "USD"), now);
+        MarketPrice eurPrice = marketPrice(PriceQuote.fromFiatPrice(55000, "EUR"), now);
+        service.onAuthorizedDataAdded(authorizedByOracle(oracleData(List.of(usdPrice, eurPrice))));
+
+        assertThatThrownBy(() -> service.getMarketPriceByCurrencyMap().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> service.getMarketPriceByCurrencyMap().remove(usdPrice.getMarket()))
+                .isInstanceOf(UnsupportedOperationException.class);
+
+        assertThat(service.getMarketPriceByCurrencyMap()).isEqualTo(service.getMarketPriceSnapshot());
+        assertThat(service.findMarketPrice(usdPrice.getMarket())).contains(usdPrice);
+    }
+
+    @Test
     void snapshotTakenBeforeAnUpdateKeepsItsPrices() {
         long now = System.currentTimeMillis();
         MarketPrice oldUsdPrice = marketPrice(PriceQuote.fromFiatPrice(60000, "USD"), now - 1000);

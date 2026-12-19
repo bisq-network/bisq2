@@ -51,7 +51,7 @@ class MarketPriceStoreTest {
 
         MarketPriceStore loaded = MarketPriceStore.fromProto(persisted.toProto(false));
 
-        assertThat(loaded.getMarketPriceByCurrencyMap()).containsOnlyKeys(MarketRepository.getUSDBitcoinMarket());
+        assertThat(loaded.getReadOnlyMarketPriceByCurrencyMap()).containsOnlyKeys(MarketRepository.getUSDBitcoinMarket());
     }
 
     @Test

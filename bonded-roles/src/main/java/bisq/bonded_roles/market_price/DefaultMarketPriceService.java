@@ -183,7 +183,7 @@ public class DefaultMarketPriceService extends RateLimitedPersistenceClient<Mark
 
     @Override
     public ReadOnlyObservableMap<Market, MarketPrice> getMarketPriceByCurrencyMap() {
-        return persistableStore.getMarketPriceByCurrencyMap();
+        return persistableStore.getReadOnlyMarketPriceByCurrencyMap();
     }
 
     @Override
