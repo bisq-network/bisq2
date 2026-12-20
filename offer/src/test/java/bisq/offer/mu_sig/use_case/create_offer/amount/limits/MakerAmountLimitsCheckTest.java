@@ -211,6 +211,26 @@ class MakerAmountLimitsCheckTest {
         assertEquals(Optional.empty(), MakerAmountLimitsCheck.isAmountWithinLimits(offer, marketPriceService));
     }
 
+    // At 1 satoshi per XMR and 100,000 USD per Bitcoin, the 10,000 USD cap is 10^19 XMR base units, more than a long
+    // holds. An offer of 11,000 satoshis is worth 11 USD.
+    @Test
+    void limitWhichDoesNotFitIntoALongDoesNotFailTheCheck() {
+        Market xmrMarket = MarketRepository.getXmrBtcMarket();
+        MarketPrice btcUsd = marketPrice(PriceQuote.fromFiatPrice(100_000, "USD"), true);
+        MarketPrice xmrBtc = marketPrice(PriceQuote.fromPrice(0.00000001, "XMR", "BTC"), true);
+        when(marketPriceService.findMarketPrice(USD_MARKET)).thenReturn(Optional.of(btcUsd));
+        when(marketPriceService.findMarketPrice(xmrMarket)).thenReturn(Optional.of(xmrBtc));
+
+        assertEquals(Optional.of(true), MakerAmountLimitsCheck.isAmountWithinLimits(
+                xmrOffer(xmrMarket, new QuoteSideFixedAmountSpec(11_000)), marketPriceService));
+        assertEquals(Optional.of(true), MakerAmountLimitsCheck.isAmountWithinLimits(
+                xmrOffer(xmrMarket, new BaseSideFixedAmountSpec(11_000_000_000_000_000L)), marketPriceService),
+                "11,000 XMR are worth 11,000 satoshis");
+        assertEquals(Optional.of(false), MakerAmountLimitsCheck.isAmountWithinLimits(
+                xmrOffer(xmrMarket, new QuoteSideFixedAmountSpec(20_000_000)), marketPriceService),
+                "0.2 BTC are worth 20,000 USD");
+    }
+
     @Test
     void resultIsEmptyWithoutAMarketPrice() {
         when(marketPriceService.findMarketPriceQuote(USD_MARKET)).thenReturn(Optional.empty());
@@ -226,6 +246,18 @@ class MakerAmountLimitsCheckTest {
         MarketPrice marketPrice = marketPrice(priceQuote, true);
         when(marketPriceService.findMarketPriceQuote(USD_MARKET)).thenReturn(Optional.of(priceQuote));
         when(marketPriceService.findMarketPrice(USD_MARKET)).thenReturn(Optional.of(marketPrice));
+    }
+
+    private static MuSigOffer xmrOffer(Market xmrMarket, AmountSpec amountSpec) {
+        return new MuSigOffer("offer-id",
+                mock(NetworkId.class),
+                Direction.SELL,
+                xmrMarket,
+                amountSpec,
+                new MarketPriceSpec(),
+                List.of(new CryptoPaymentMethod("XMR")),
+                List.of(new CollateralOption(0.25, 0.25)),
+                "1.0.0");
     }
 
     private static MarketPrice marketPrice(PriceQuote priceQuote, boolean isValidDate) {

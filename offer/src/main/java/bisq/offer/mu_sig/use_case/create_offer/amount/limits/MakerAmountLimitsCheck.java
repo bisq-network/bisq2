@@ -22,8 +22,8 @@ import bisq.account.payment_method.PaymentRail;
 import bisq.bonded_roles.market_price.MarketPriceService;
 import bisq.common.market.Market;
 import bisq.common.monetary.Fiat;
+import bisq.common.monetary.Monetary;
 import bisq.common.monetary.PriceQuote;
-import bisq.common.monetary.TradeAmount;
 import bisq.offer.amount.spec.AmountSpec;
 import bisq.offer.amount.spec.BaseSideAmountSpec;
 import bisq.offer.amount.spec.FixedAmountSpec;
@@ -61,16 +61,28 @@ public final class MakerAmountLimitsCheck {
             return Optional.empty();
         }
 
-        TradeAmount minLimit = TradeAmountLimitUtils.toTradeAmountLimit(rates.get(), market, priceQuote.get(),
-                AbsoluteAmountLimitsProvider.MIN_TRADE_AMOUNT_IN_USD);
-        TradeAmount maxLimit = TradeAmountLimitUtils.toTradeAmountLimit(rates.get(), market, priceQuote.get(),
-                getMaxLimitInUsd(offer));
         // The limits are compared on the side on which the offer stores its amount.
         AmountSpec amountSpec = offer.getAmountSpec();
         boolean isBaseSide = amountSpec instanceof BaseSideAmountSpec;
-        long minLimitValue = isBaseSide ? minLimit.getBaseSideAmount().getValue() : minLimit.getQuoteSideAmount().getValue();
-        long maxLimitValue = isBaseSide ? maxLimit.getBaseSideAmount().getValue() : maxLimit.getQuoteSideAmount().getValue();
+        long minLimitValue = toLimitValue(rates.get(), market, priceQuote.get(),
+                AbsoluteAmountLimitsProvider.MIN_TRADE_AMOUNT_IN_USD, isBaseSide);
+        long maxLimitValue = toLimitValue(rates.get(), market, priceQuote.get(), getMaxLimitInUsd(offer), isBaseSide);
         return Optional.of(getMinAmount(amountSpec) >= minLimitValue && getMaxAmount(amountSpec) <= maxLimitValue);
+    }
+
+    // Only the compared side is converted. A limit which does not fit into a long is above every amount which an offer
+    // can hold.
+    private static long toLimitValue(TradeAmountLimitUtils.Rates rates,
+                                     Market market,
+                                     PriceQuote priceQuote,
+                                     Fiat usdAmount,
+                                     boolean isBaseSide) {
+        try {
+            Monetary quoteSideLimit = TradeAmountLimitUtils.toQuoteSideAmountLimit(rates, market, priceQuote, usdAmount);
+            return isBaseSide ? priceQuote.toBaseSideMonetary(quoteSideLimit).getValue() : quoteSideLimit.getValue();
+        } catch (ArithmeticException e) {
+            return Long.MAX_VALUE;
+        }
     }
 
     // In a Bitcoin-Fiat market the market price of the offer is the rate which was read for the limits. A second

@@ -99,22 +99,25 @@ public class TradeAmountLimitUtils {
                                                  Market market,
                                                  PriceQuote priceQuote,
                                                  Fiat usdAmount) {
+        Monetary quoteSideAmount = toQuoteSideAmountLimit(rates, market, priceQuote, usdAmount);
+        Monetary baseSideAmount = priceQuote.toBaseSideMonetary(quoteSideAmount);
+        return new TradeAmount(baseSideAmount, quoteSideAmount);
+    }
+
+    static Monetary toQuoteSideAmountLimit(Rates rates, Market market, PriceQuote priceQuote, Fiat usdAmount) {
         checkNotNull(rates, "rates must not be null");
         checkNotNull(market, "market must not be null");
         checkNotNull(priceQuote, "priceQuote must not be null");
         checkNotNull(usdAmount, "usdAmount must not be null");
         verifyCoherent(rates, market, priceQuote);
 
-        Monetary quoteSideAmount;
         if (market.isBtcFiatMarket()) {
-            quoteSideAmount = AmountConversion.usdToFiat(rates.btcUsdPriceQuote(),
+            return AmountConversion.usdToFiat(rates.btcUsdPriceQuote(),
                     rates.btcFiatPriceQuote().orElseThrow(),
                     usdAmount);
         } else {
-            quoteSideAmount = AmountConversion.usdToBtc(rates.btcUsdPriceQuote(), usdAmount);
+            return AmountConversion.usdToBtc(rates.btcUsdPriceQuote(), usdAmount);
         }
-        Monetary baseSideAmount = priceQuote.toBaseSideMonetary(quoteSideAmount);
-        return new TradeAmount(baseSideAmount, quoteSideAmount);
     }
 
     // The conversions only check the monetary classes, so a quote or fiat rate of another

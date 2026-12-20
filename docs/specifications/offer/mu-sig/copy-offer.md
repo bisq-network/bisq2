@@ -34,7 +34,8 @@ list of the user's offers or in the offerbook, and the node publishes the copy a
    market price which these limits need is missing or older than 12 hours. As in the create offer process, the limits
    in USD are converted with the price of the offer: the fixed price of a fixed price offer, otherwise the current
    market price with the percentage of the offer. There is no tolerance: an offer which was created at a limit is
-   outside of it after the price moved against it.
+   outside of it after the price moved against it. The limits are compared on the side on which the offer stores its
+   amount. A limit which is too large to store as an amount on that side is above every amount of the offer.
 9. The node publishes the copy like a newly created offer. The source offer stays as it is.
 10. If the data store did not accept the copy for publishing, or publishing failed, the node tells the user that the
     copy is saved and that it publishes the copy again later. The node does not check whether a peer received the
