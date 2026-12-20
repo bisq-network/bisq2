@@ -212,23 +212,21 @@ class MakerAmountLimitsCheckTest {
     }
 
     // At 1 satoshi per XMR and 100,000 USD per Bitcoin, the 10,000 USD cap is 10^19 XMR base units, more than a long
-    // holds. An offer of 11,000 satoshis is worth 11 USD.
+    // holds. The take offer process refuses such an offer, so the check does too, also for an amount within the limits.
     @Test
-    void limitWhichDoesNotFitIntoALongDoesNotFailTheCheck() {
+    void offerWithALimitWhichDoesNotFitIntoALongIsOutsideTheLimits() {
         Market xmrMarket = MarketRepository.getXmrBtcMarket();
         MarketPrice btcUsd = marketPrice(PriceQuote.fromFiatPrice(100_000, "USD"), true);
         MarketPrice xmrBtc = marketPrice(PriceQuote.fromPrice(0.00000001, "XMR", "BTC"), true);
         when(marketPriceService.findMarketPrice(USD_MARKET)).thenReturn(Optional.of(btcUsd));
         when(marketPriceService.findMarketPrice(xmrMarket)).thenReturn(Optional.of(xmrBtc));
 
-        assertEquals(Optional.of(true), MakerAmountLimitsCheck.isAmountWithinLimits(
-                xmrOffer(xmrMarket, new QuoteSideFixedAmountSpec(11_000)), marketPriceService));
-        assertEquals(Optional.of(true), MakerAmountLimitsCheck.isAmountWithinLimits(
+        assertEquals(Optional.of(false), MakerAmountLimitsCheck.isAmountWithinLimits(
+                xmrOffer(xmrMarket, new QuoteSideFixedAmountSpec(11_000)), marketPriceService),
+                "11,000 satoshis are worth 11 USD");
+        assertEquals(Optional.of(false), MakerAmountLimitsCheck.isAmountWithinLimits(
                 xmrOffer(xmrMarket, new BaseSideFixedAmountSpec(11_000_000_000_000_000L)), marketPriceService),
                 "11,000 XMR are worth 11,000 satoshis");
-        assertEquals(Optional.of(false), MakerAmountLimitsCheck.isAmountWithinLimits(
-                xmrOffer(xmrMarket, new QuoteSideFixedAmountSpec(20_000_000)), marketPriceService),
-                "0.2 BTC are worth 20,000 USD");
     }
 
     @Test
