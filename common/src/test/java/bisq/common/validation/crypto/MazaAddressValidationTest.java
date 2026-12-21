@@ -11,9 +11,15 @@ public class MazaAddressValidationTest {
     public void testValidAddresses() {
         assertTrue(validation.isValid("MPyj2TSiJ3mUjwFQ6Yzm278x7w4kmDWwhC")); // P2PKH, version byte 50
         assertTrue(validation.isValid("MD7N5bMQxxZ37KLJ2Xte1nKZBZeoiae3LS")); // P2PKH from a mainnet block
-        assertTrue(validation.isValid("4gWasxcKk3avCgnkNDZDy4MvnPpogpNRgM")); // P2SH, version byte 9
-        assertTrue(validation.isValid("maza1qghm3csx2f2hc8upw74gsu2z808lw70g636uhw7")); // Bech32 P2WPKH
-        assertTrue(validation.isValid("MAZA1QGHM3CSX2F2HC8UPW74GSU2Z808LW70G636UHW7")); // Bech32, upper case
+        // Synthetic fixtures; no explorer transaction or wallet assumed. Mainnet parameters:
+        // https://github.com/SamiAhmed7777/maza/blob/03e8f72746757b603d9855d3130cbffcd5100430/src/chainparams.cpp
+        // P2SH: Base58Check(0x09 || 000102030405060708090a0b0c0d0e0f10111213).
+        // Append the first four bytes of double SHA-256 (3f183c3c) before Base58 encoding.
+        assertTrue(validation.isValid("4d3T51GDiyDMgsKLHTiHxZ6VmE41H6tz7M"));
+        // BIP173: HRP maza, witness version 0, 20-byte program 1415161718191a1b1c1d1e1f2021222324252627.
+        // Convert the program from 8 to 5 bits and append Bech32 checksum 8699he.
+        assertTrue(validation.isValid("maza1qzs23v9ccrydpk8qarc0jqgfzyvjz2f388699he"));
+        assertTrue(validation.isValid("MAZA1QZS23V9CCRYDPK8QARC0JQGFZYVJZ2F388699HE")); // Same fixture, upper case
         assertTrue(validation.isValid("MAZA1ZZZZZZZZZZZZZZZZZZZZZZZdsugbn")); // Base58Check that shares the "maza1" prefix
     }
 
@@ -25,8 +31,8 @@ public class MazaAddressValidationTest {
         assertFalse(validation.isValid("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4")); // wrong human readable part
 
         assertFalse(validation.isValid("MPyj2TSiJ3mUjwFQ6Yzm278x7w4kmDWwhD")); // broken base58 checksum
-        assertFalse(validation.isValid("maza1qghm3csx2f2hc8upw74gsu2z808lw70g636uhw8")); // broken bech32 checksum
-        assertFalse(validation.isValid("maza1Qghm3csx2f2hc8upw74gsu2z808lw70g636uhw7")); // mixed case bech32
+        assertFalse(validation.isValid("maza1qzs23v9ccrydpk8qarc0jqgfzyvjz2f388699hq")); // broken bech32 checksum
+        assertFalse(validation.isValid("maza1QZS23V9CCRYDPK8QARC0JQGFZYVJZ2F388699HE")); // mixed case bech32
         assertFalse(validation.isValid("MAZA1QMUL\u212ARXQY4YHAKSZHRYKUG0WHFR480ZKUD7VSD2")); // non-ASCII look-alike character
 
         assertFalse(validation.isValid("M")); // too short
