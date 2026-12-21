@@ -14,6 +14,7 @@ public class MazaAddressValidationTest {
         assertTrue(validation.isValid("4gWasxcKk3avCgnkNDZDy4MvnPpogpNRgM")); // P2SH, version byte 9
         assertTrue(validation.isValid("maza1qghm3csx2f2hc8upw74gsu2z808lw70g636uhw7")); // Bech32 P2WPKH
         assertTrue(validation.isValid("MAZA1QGHM3CSX2F2HC8UPW74GSU2Z808LW70G636UHW7")); // Bech32, upper case
+        assertTrue(validation.isValid("MAZA1ZZZZZZZZZZZZZZZZZZZZZZZdsugbn")); // Base58Check that shares the "maza1" prefix
     }
 
     @Test
@@ -26,6 +27,7 @@ public class MazaAddressValidationTest {
         assertFalse(validation.isValid("MPyj2TSiJ3mUjwFQ6Yzm278x7w4kmDWwhD")); // broken base58 checksum
         assertFalse(validation.isValid("maza1qghm3csx2f2hc8upw74gsu2z808lw70g636uhw8")); // broken bech32 checksum
         assertFalse(validation.isValid("maza1Qghm3csx2f2hc8upw74gsu2z808lw70g636uhw7")); // mixed case bech32
+        assertFalse(validation.isValid("MAZA1QMUL\u212ARXQY4YHAKSZHRYKUG0WHFR480ZKUD7VSD2")); // non-ASCII look-alike character
 
         assertFalse(validation.isValid("M")); // too short
         assertFalse(validation.isValid("")); // Empty string

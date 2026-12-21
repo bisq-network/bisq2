@@ -70,8 +70,14 @@ public class MazaAddressValidation implements Validation {
         if (address == null || address.isEmpty()) {
             return false;
         }
+        for (int i = 0; i < address.length(); i++) {
+            if (address.charAt(i) > 0x7f) {
+                return false; // addresses are ASCII; reject look-alike characters before any case folding
+            }
+        }
         if (address.toLowerCase(Locale.ROOT).startsWith(BECH32_HRP + "1")) {
-            return isValidBech32(address);
+            // A Base58Check address can share the "maza1" prefix (e.g. "MAZA1ZZZ..."), so fall back to it
+            return isValidBech32(address) || isValidBase58Check(address);
         }
         return isValidBase58Check(address);
     }
