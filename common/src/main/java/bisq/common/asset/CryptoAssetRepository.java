@@ -43,6 +43,7 @@ public class CryptoAssetRepository {
     public static final CryptoAsset GRIN = new CryptoAsset("GRIN", "Grin", 8);
     public static final CryptoAsset ZEC = new CryptoAsset("ZEC", "Zcash", 8);
     public static final CryptoAsset DOGE = new CryptoAsset("DOGE", "Dogecoin", 8);
+    public static final CryptoAsset MAZA = new CryptoAsset("MAZA", "MazaCoin", 8);
 
     private static final List<CryptoAsset> CRYPTO_ASSETS = List.of(
             BITCOIN,
@@ -55,7 +56,8 @@ public class CryptoAssetRepository {
             LN_BTC,
             GRIN,
             ZEC,
-            DOGE
+            DOGE,
+            MAZA
     );
 
     @Setter // Maybe we allow user to set their preferred default?
