@@ -21,6 +21,7 @@ import bisq.desktop.common.threading.UIThread;
 import bisq.desktop.common.view.View;
 import bisq.desktop.components.containers.BaselineHBox;
 import bisq.desktop.main.content.mu_sig.offer.draft.amount_components.MuSigAmountInputFontSizeHelper;
+import javafx.beans.value.ChangeListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
@@ -46,6 +47,7 @@ public class MuSigAmountTextInputView extends View<HBox, MuSigAmountTextInputMod
     private final TextField textField;
     private double lastSize = 0;
     private final Set<Subscription> subscriptions = new HashSet<>();
+    private final ChangeListener<String> textListener;
 
     public MuSigAmountTextInputView(MuSigAmountTextInputModel model,
                                     MuSigAmountTextInputController controller) {
@@ -62,6 +64,7 @@ public class MuSigAmountTextInputView extends View<HBox, MuSigAmountTextInputMod
         textField.getStyleClass().add("value");
         textField.setPadding(new Insets(0));
         textField.setMinWidth(10);
+        textListener = (observable, oldValue, newValue) -> controller.onTextChanged(newValue);
 
         code = new Label();
         code.setMinWidth(CODE_WIDTH);
@@ -91,6 +94,7 @@ public class MuSigAmountTextInputView extends View<HBox, MuSigAmountTextInputMod
         code.textProperty().bind(model.getCode());
         textField.editableProperty().bind(model.getEditable());
         model.getFocusedProperty().bind(textField.focusedProperty());
+        textField.textProperty().addListener(textListener);
         subscriptions.add(EasyBind.subscribe(model.getSumOfNumChars(), sumOfNumChars -> {
             if (sumOfNumChars != null) {
                 updateFontsize(sumOfNumChars.intValue());
@@ -126,6 +130,7 @@ public class MuSigAmountTextInputView extends View<HBox, MuSigAmountTextInputMod
         code.textProperty().unbind();
         textField.editableProperty().unbind();
         model.getFocusedProperty().unbind();
+        textField.textProperty().removeListener(textListener);
         textField.prefWidthProperty().unbind();
         dash.prefWidthProperty().unbind();
     }

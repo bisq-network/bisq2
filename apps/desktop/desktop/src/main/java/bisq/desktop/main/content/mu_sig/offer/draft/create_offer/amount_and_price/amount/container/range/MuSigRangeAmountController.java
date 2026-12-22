@@ -88,9 +88,10 @@ public class MuSigRangeAmountController implements Controller {
         pins.add(amountSelection.maxTradeAmountObservable().addObserver(tradeAmount ->
                 UIThread.run(this::applyAllAmounts)));
 
-        // Origin separation: only user-typed edits feed the domain, never the programmatic
+        // Origin separation: only user edits feed the domain, never the programmatic
         // setAmount() from applyAllAmounts (e.g. on an input-side switch). Keystrokes are edits in
-        // progress; the edit completes when the focus leaves the field.
+        // progress; the edit completes when the focus leaves the field, on Enter or when an
+        // accessibility client sets the whole text.
         minAmountInputController.setUserEditHandler(userAmount -> {
             userAmount.ifPresent(amountSelection::onEditMinTradeAmountFromInputAmount);
             applyMinInputAmount();

@@ -22,9 +22,11 @@ import bisq.common.monetary.Coin;
 import bisq.common.monetary.Fiat;
 import bisq.common.monetary.Monetary;
 import bisq.desktop.testutil.DesktopUiTest;
+import javafx.scene.AccessibleAction;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
@@ -473,6 +475,168 @@ class MuSigAmountTextInputControllerTest {
         robot.interact(() -> controller.setAmount(Fiat.fromFaceValue(650, "USD")));
         WaitForAsyncUtils.waitForFxEvents();
         assertThat(textField.getText()).as("an edit in progress is not overwritten").isEqualTo("7");
+    }
+
+    @Test
+    void escapeHandsBackTheRenderedAmountAtItsFullPrecision(FxRobot robot) {
+        installCommitHandler();
+        Monetary original = Fiat.fromFaceValue(100.1234, "USD");
+        robot.interact(() -> controller.setAmount(original));
+        robot.interact(() -> {
+            textField.requestFocus();
+            textField.selectAll();
+        });
+        robot.write("80");
+        // The consumer applied the edit live.
+        robot.interact(() -> controller.setAmount(Fiat.fromFaceValue(80, "USD")));
+        robot.type(KeyCode.ESCAPE);
+        WaitForAsyncUtils.waitForFxEvents();
+
+        assertThat(textField.getText()).isEqualTo("100.12");
+        assertThat(userEdits.get(userEdits.size() - 1).orElseThrow()).isSameAs(original);
+
+        robot.interact(() -> otherFocusTarget.requestFocus());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(userCommits).hasSize(1);
+        assertThat(userCommits.get(0)).isSameAs(original);
+        assertThat(textField.getText()).isEqualTo("100.12");
+    }
+
+    @Test
+    void undoToTextWhichDoesNotParseIsAnEmptyEdit(FxRobot robot) {
+        installCommitHandler();
+        robot.interact(() -> controller.setAmount(Fiat.fromFaceValue(500, "USD")));
+        robot.interact(() -> {
+            textField.requestFocus();
+            textField.selectAll();
+        });
+        robot.write("80");
+        robot.type(KeyCode.ESCAPE);
+        robot.interact(() -> textField.selectAll());
+        robot.write("70");
+        robot.interact(() -> {
+            textField.undo();
+            textField.undo();
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        // Formatter renders are not in the undo history, so the second undo yields text which does not parse.
+        assertThat(textField.getText()).isEqualTo("500.000.00");
+        assertThat(userEdits.get(userEdits.size() - 1)).isEmpty();
+
+        robot.interact(() -> otherFocusTarget.requestFocus());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(userCommits).isEmpty();
+        assertThat(textField.getText()).isEqualTo("500.00");
+    }
+
+    @Test
+    void enterCommitsOnceAndALaterBlurDoesNotCommitAgain(FxRobot robot) {
+        installCommitHandler();
+        robot.interact(() -> controller.setAmount(Fiat.fromFaceValue(500, "USD")));
+        robot.interact(() -> {
+            textField.requestFocus();
+            textField.selectAll();
+        });
+        robot.write("80");
+        robot.type(KeyCode.ENTER);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(userCommits).containsExactly(Fiat.fromFaceValue(80, "USD"));
+        assertThat(textField.getText()).isEqualTo("80.00");
+
+        robot.interact(() -> otherFocusTarget.requestFocus());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(userCommits).hasSize(1);
+    }
+
+    @Test
+    void setTextOnTheUnfocusedFieldIsACompletedEdit(FxRobot robot) {
+        installCommitHandler();
+        robot.interact(() -> controller.setAmount(Fiat.fromFaceValue(500, "USD")));
+        robot.interact(() -> otherFocusTarget.requestFocus());
+        WaitForAsyncUtils.waitForFxEvents();
+        userEdits.clear();
+
+        robot.interact(() -> textField.executeAccessibleAction(AccessibleAction.SET_TEXT, "80"));
+        WaitForAsyncUtils.waitForFxEvents();
+
+        assertThat(userEdits).containsExactly(Optional.of(Fiat.fromFaceValue(80, "USD")));
+        assertThat(userCommits).containsExactly(Fiat.fromFaceValue(80, "USD"));
+        assertThat(textAtCommit).containsExactly("80");
+        assertThat(textField.getText()).isEqualTo("80.00");
+
+        robot.interact(() -> textField.executeAccessibleAction(AccessibleAction.SET_TEXT, "abc"));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(textField.getText()).isEqualTo("80.00");
+        assertThat(userCommits).hasSize(1);
+    }
+
+    @Test
+    void redoAfterUndoMakesTheRedoneTextTheEdit(FxRobot robot) {
+        installCommitHandler();
+        Monetary original = Fiat.fromFaceValue(500, "USD");
+        robot.interact(() -> controller.setAmount(original));
+        robot.interact(() -> {
+            textField.requestFocus();
+            textField.selectAll();
+        });
+        robot.write("80");
+        robot.interact(() -> textField.undo());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(textField.getText()).isEqualTo("500.00");
+        assertThat(userEdits.get(userEdits.size() - 1).orElseThrow()).isSameAs(original);
+        robot.interact(() -> textField.redo());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(textField.getText()).isEqualTo("80");
+        assertThat(userEdits.get(userEdits.size() - 1)).contains(Fiat.fromFaceValue(80, "USD"));
+
+        robot.interact(() -> otherFocusTarget.requestFocus());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(userCommits).containsExactly(Fiat.fromFaceValue(80, "USD"));
+        assertThat(textField.getText()).isEqualTo("80.00");
+    }
+
+    @Test
+    void setTextOnTheFocusedFieldIsACompletedEdit(FxRobot robot) {
+        installCommitHandler();
+        robot.interact(() -> controller.setAmount(Fiat.fromFaceValue(500, "USD")));
+        robot.interact(() -> textField.requestFocus());
+        WaitForAsyncUtils.waitForFxEvents();
+        userEdits.clear();
+
+        robot.interact(() -> textField.executeAccessibleAction(AccessibleAction.SET_TEXT, "80"));
+        WaitForAsyncUtils.waitForFxEvents();
+
+        assertThat(userEdits).containsExactly(Optional.of(Fiat.fromFaceValue(80, "USD")));
+        assertThat(userCommits).containsExactly(Fiat.fromFaceValue(80, "USD"));
+        assertThat(textField.getText()).isEqualTo("80.00");
+
+        robot.interact(() -> otherFocusTarget.requestFocus());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(userCommits).as("the completed edit is not committed again").hasSize(1);
+        assertThat(textField.getText()).isEqualTo("80.00");
+    }
+
+    @Test
+    void escapeAfterAClearedFieldInTheTakeFlowShowsTheAmountAgain(FxRobot robot) {
+        reportEditsLikeTheTakeFlow();
+        Monetary amount = Fiat.fromFaceValue(500, "USD");
+        robot.interact(() -> controller.setAmount(amount));
+        robot.interact(() -> {
+            textField.requestFocus();
+            textField.selectAll();
+        });
+        robot.interact(() -> textField.deleteText(0, textField.getLength()));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(userEdits.get(userEdits.size() - 1)).isEmpty();
+
+        robot.type(KeyCode.ESCAPE);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(textField.getText()).isEqualTo("500.00");
+        assertThat(userEdits.get(userEdits.size() - 1).orElseThrow()).isSameAs(amount);
+
+        robot.interact(() -> otherFocusTarget.requestFocus());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(textField.getText()).isEqualTo("500.00");
     }
 
     // The take consumer: an edit it cannot apply (empty or unparsable text) keeps its amount, and it

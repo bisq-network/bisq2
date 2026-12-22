@@ -41,15 +41,18 @@ import bisq.i18n.Res;
 import bisq.mu_sig.MuSigService;
 import bisq.offer.amount.spec.AmountSpec;
 import bisq.offer.amount.spec.BaseSideFixedAmountSpec;
+import bisq.offer.amount.spec.BaseSideRangeAmountSpec;
 import bisq.offer.mu_sig.MuSigOffer;
 import bisq.security.keys.KeyGeneration;
 import bisq.settings.Cookie;
 import bisq.settings.CookieKey;
 import bisq.settings.SettingsService;
+import javafx.scene.AccessibleAction;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
@@ -194,6 +197,82 @@ class MuSigCreateOfferWizardRangeAmountTest {
         assertThat(reviewedAmountSpec()).isEqualTo(usd80());
     }
 
+    @Test
+    void escapeCancelsATypedMaxBelowTheMin(FxRobot robot) throws Exception {
+        openAmountStepWithRange100To500(robot);
+
+        type(robot, maxField(robot), "80");
+        robot.type(KeyCode.ESCAPE);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(maxField(robot).getText()).isEqualTo("500.00");
+
+        next(robot, NavigationTarget.MU_SIG_CREATE_OFFER_REVIEW_OFFER);
+
+        assertThat(reviewedAmountSpec()).isEqualTo(usd100To500());
+    }
+
+    @Test
+    void undoCancelsATypedMaxBelowTheMin(FxRobot robot) throws Exception {
+        openAmountStepWithRange100To500(robot);
+
+        type(robot, maxField(robot), "80");
+        robot.press(KeyCode.SHORTCUT).type(KeyCode.Z).release(KeyCode.SHORTCUT);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(maxField(robot).getText()).isEqualTo("500.00");
+
+        next(robot, NavigationTarget.MU_SIG_CREATE_OFFER_REVIEW_OFFER);
+
+        assertThat(reviewedAmountSpec()).isEqualTo(usd100To500());
+    }
+
+    @Test
+    void anAccessibilityEditOfTheUnfocusedMaxIsCommitted(FxRobot robot) throws Exception {
+        openAmountStepWithRange100To500(robot);
+
+        TextField maxField = maxField(robot);
+        assertThat(maxField.isFocused()).isFalse();
+        robot.interact(() -> maxField.executeAccessibleAction(AccessibleAction.SET_TEXT, "80"));
+        WaitForAsyncUtils.waitForFxEvents();
+        // Setting the whole text is a completed edit: it is committed and rendered at once.
+        assertThat(maxField.getText()).isEqualTo("80.00");
+        assertThat(minField(robot).getText()).isEqualTo("80.00");
+
+        robot.interact(() -> button(robot, "action.next").executeAccessibleAction(AccessibleAction.FIRE));
+        waitForStep(NavigationTarget.MU_SIG_CREATE_OFFER_REVIEW_OFFER);
+
+        assertThat(reviewedAmountSpec()).isEqualTo(usd80());
+    }
+
+    // An edit which was applied live (the range stays ordered) is taken back in the domain too.
+    @Test
+    void escapeTakesBackAnEditWhichWasAppliedLive(FxRobot robot) throws Exception {
+        openAmountStepWithRange100To500(robot);
+
+        type(robot, maxField(robot), "300");
+        robot.type(KeyCode.ESCAPE);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(maxField(robot).getText()).isEqualTo("500.00");
+
+        robot.interact(button(robot, "action.next")::fire);
+        waitForStep(NavigationTarget.MU_SIG_CREATE_OFFER_REVIEW_OFFER);
+
+        assertThat(reviewedAmountSpec()).isEqualTo(usd100To500());
+    }
+
+    @Test
+    void undoTakesBackAnEditWhichWasAppliedLive(FxRobot robot) throws Exception {
+        openAmountStepWithRange100To500(robot);
+
+        type(robot, maxField(robot), "300");
+        robot.interact(() -> maxField(robot).undo());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(maxField(robot).getText()).isEqualTo("500.00");
+
+        next(robot, NavigationTarget.MU_SIG_CREATE_OFFER_REVIEW_OFFER);
+
+        assertThat(reviewedAmountSpec()).isEqualTo(usd100To500());
+    }
+
     private void openAmountStepWithRange100To500(FxRobot robot) throws Exception {
         waitForStep(NavigationTarget.MU_SIG_CREATE_OFFER_DIRECTION_AND_MARKET);
         next(robot, NavigationTarget.MU_SIG_CREATE_OFFER_PAYMENT_METHODS);
@@ -226,6 +305,10 @@ class MuSigCreateOfferWizardRangeAmountTest {
 
     private static AmountSpec usd80() {
         return new BaseSideFixedAmountSpec(80_000);
+    }
+
+    private static AmountSpec usd100To500() {
+        return new BaseSideRangeAmountSpec(100_000, 500_000);
     }
 
     private static void type(FxRobot robot, TextField field, String text) {
