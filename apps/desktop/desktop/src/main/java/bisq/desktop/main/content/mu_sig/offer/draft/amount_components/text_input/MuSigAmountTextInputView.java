@@ -48,6 +48,7 @@ public class MuSigAmountTextInputView extends View<HBox, MuSigAmountTextInputMod
     private double lastSize = 0;
     private final Set<Subscription> subscriptions = new HashSet<>();
     private final ChangeListener<String> textListener;
+    private final ChangeListener<Number> undoHistoryResetListener;
 
     public MuSigAmountTextInputView(MuSigAmountTextInputModel model,
                                     MuSigAmountTextInputController controller) {
@@ -65,6 +66,9 @@ public class MuSigAmountTextInputView extends View<HBox, MuSigAmountTextInputMod
         textField.setPadding(new Insets(0));
         textField.setMinWidth(10);
         textListener = (observable, oldValue, newValue) -> controller.onTextChanged(newValue);
+        // Setting the text is the only way to clear the undo history of a text field. The text is
+        // the rendered amount, so the filter accepts it and no change is reported.
+        undoHistoryResetListener = (observable, oldValue, newValue) -> textField.setText(textField.getText());
 
         code = new Label();
         code.setMinWidth(CODE_WIDTH);
@@ -95,6 +99,7 @@ public class MuSigAmountTextInputView extends View<HBox, MuSigAmountTextInputMod
         textField.editableProperty().bind(model.getEditable());
         model.getFocusedProperty().bind(textField.focusedProperty());
         textField.textProperty().addListener(textListener);
+        model.getUndoHistoryResets().addListener(undoHistoryResetListener);
         subscriptions.add(EasyBind.subscribe(model.getSumOfNumChars(), sumOfNumChars -> {
             if (sumOfNumChars != null) {
                 updateFontsize(sumOfNumChars.intValue());
@@ -131,6 +136,7 @@ public class MuSigAmountTextInputView extends View<HBox, MuSigAmountTextInputMod
         textField.editableProperty().unbind();
         model.getFocusedProperty().unbind();
         textField.textProperty().removeListener(textListener);
+        model.getUndoHistoryResets().removeListener(undoHistoryResetListener);
         textField.prefWidthProperty().unbind();
         dash.prefWidthProperty().unbind();
     }

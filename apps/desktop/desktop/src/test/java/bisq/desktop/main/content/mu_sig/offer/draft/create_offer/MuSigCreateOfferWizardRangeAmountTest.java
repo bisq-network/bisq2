@@ -299,6 +299,23 @@ class MuSigCreateOfferWizardRangeAmountTest {
         assertThat(reviewedAmountSpec()).isEqualTo(new BaseSideRangeAmountSpec(100_000, 400_000));
     }
 
+    // Undo would put back text typed in the previous currency, read in the new one.
+    @Test
+    void undoAfterACurrencySwitchKeepsTheMax(FxRobot robot) throws Exception {
+        openAmountStepWithRange100To500(robot);
+
+        type(robot, maxField(robot), "300");
+        robot.interact(() -> inputModeToggle(robot).executeAccessibleAction(AccessibleAction.FIRE));
+        WaitForAsyncUtils.waitForFxEvents();
+        robot.press(KeyCode.SHORTCUT).type(KeyCode.Z).release(KeyCode.SHORTCUT);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(maxField(robot).getText()).isEqualTo("0.00300000");
+
+        next(robot, NavigationTarget.MU_SIG_CREATE_OFFER_REVIEW_OFFER);
+
+        assertThat(reviewedAmountSpec()).isEqualTo(new BaseSideRangeAmountSpec(100_000, 300_000));
+    }
+
     private void openAmountStepWithRange100To500(FxRobot robot) throws Exception {
         waitForStep(NavigationTarget.MU_SIG_CREATE_OFFER_DIRECTION_AND_MARKET);
         next(robot, NavigationTarget.MU_SIG_CREATE_OFFER_PAYMENT_METHODS);

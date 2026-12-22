@@ -123,7 +123,8 @@ public class MuSigAmountTextInputController implements Controller {
         subscriptions.add(EasyBind.subscribe(model.getAmount(), amount -> {
             if (amount != null) {
                 String code = amount.getCode();
-                if (!code.equals(model.getCode().get())) {
+                boolean currencyChanged = !code.equals(model.getCode().get());
+                if (currencyChanged) {
                     // Text typed in the previous currency says nothing about this amount.
                     pendingUserEdit = Optional.empty();
                     editInProgress = false;
@@ -137,6 +138,9 @@ public class MuSigAmountTextInputController implements Controller {
                 // other endpoint's commit is still updating this one, and it must show that value.
                 if (userInputApplied && (!editInProgress || !wasEditable)) {
                     model.getTextFormatter().setValue(amount);
+                    if (currencyChanged) {
+                        model.getUndoHistoryResets().set(model.getUndoHistoryResets().get() + 1);
+                    }
                 }
             } else {
                 // An empty domain state (e.g. the selected market has no price yet) clears and
