@@ -34,6 +34,7 @@ import bisq.desktop.ServiceProvider;
 import bisq.desktop.common.Browser;
 import bisq.desktop.common.Transitions;
 import bisq.desktop.common.view.Navigation;
+import bisq.desktop.components.controls.BisqMenuItem;
 import bisq.desktop.navigation.NavigationTarget;
 import bisq.desktop.overlay.OverlayController;
 import bisq.desktop.testutil.DesktopUiTest;
@@ -243,6 +244,18 @@ class MuSigCreateOfferWizardRangeAmountTest {
         assertThat(reviewedAmountSpec()).isEqualTo(usd80());
     }
 
+    @Test
+    void aCurrencySwitchDuringAnEditRendersTheMaxInTheNewCurrency(FxRobot robot) throws Exception {
+        openAmountStepWithRange100To500(robot);
+
+        type(robot, maxField(robot), "80");
+        robot.interact(() -> inputModeToggle(robot).executeAccessibleAction(AccessibleAction.FIRE));
+        WaitForAsyncUtils.waitForFxEvents();
+
+        // 500 USD at 100,000 USD/BTC; the typed 80 was below the min and never applied.
+        assertThat(maxField(robot).getText()).isEqualTo("0.00500000");
+    }
+
     // An edit which was applied live (the range stays ordered) is taken back in the domain too.
     @Test
     void escapeTakesBackAnEditWhichWasAppliedLive(FxRobot robot) throws Exception {
@@ -271,6 +284,19 @@ class MuSigCreateOfferWizardRangeAmountTest {
         next(robot, NavigationTarget.MU_SIG_CREATE_OFFER_REVIEW_OFFER);
 
         assertThat(reviewedAmountSpec()).isEqualTo(usd100To500());
+    }
+
+    @Test
+    void aTypedMaxAfterACurrencySwitchDuringAnEditIsBitcoin(FxRobot robot) throws Exception {
+        openAmountStepWithRange100To500(robot);
+
+        type(robot, maxField(robot), "80");
+        robot.interact(() -> inputModeToggle(robot).executeAccessibleAction(AccessibleAction.FIRE));
+        WaitForAsyncUtils.waitForFxEvents();
+        type(robot, maxField(robot), "0.004");
+        next(robot, NavigationTarget.MU_SIG_CREATE_OFFER_REVIEW_OFFER);
+
+        assertThat(reviewedAmountSpec()).isEqualTo(new BaseSideRangeAmountSpec(100_000, 400_000));
     }
 
     private void openAmountStepWithRange100To500(FxRobot robot) throws Exception {
@@ -309,6 +335,15 @@ class MuSigCreateOfferWizardRangeAmountTest {
 
     private static AmountSpec usd100To500() {
         return new BaseSideRangeAmountSpec(100_000, 500_000);
+    }
+
+    private static BisqMenuItem inputModeToggle(FxRobot robot) {
+        List<BisqMenuItem> toggles = robot.lookup(node -> node instanceof BisqMenuItem && isShown(node))
+                .queryAllAs(BisqMenuItem.class).stream()
+                .filter(item -> item.getText() == null || item.getText().isEmpty())
+                .toList();
+        assertThat(toggles).hasSize(1);
+        return toggles.getFirst();
     }
 
     private static void type(FxRobot robot, TextField field, String text) {

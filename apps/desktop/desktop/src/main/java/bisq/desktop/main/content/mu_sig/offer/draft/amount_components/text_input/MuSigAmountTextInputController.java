@@ -52,8 +52,8 @@ public class MuSigAmountTextInputController implements Controller {
     // The last parsed value of the current edit session; consumed by the commit (focus loss, Enter
     // or a set of the whole text). Programmatic amounts never populate it.
     private Optional<Monetary> pendingUserEdit = Optional.empty();
-    // True from the first edit until it is committed, also while the text is empty or does not
-    // parse; protects the field from programmatic renders during the edit.
+    // True from the first edit until it is committed or ends with a change of currency, also while
+    // the text is empty or does not parse; protects the field from programmatic renders during the edit.
     private boolean editInProgress;
     private boolean userInputApplied = true;
 
@@ -123,6 +123,11 @@ public class MuSigAmountTextInputController implements Controller {
         subscriptions.add(EasyBind.subscribe(model.getAmount(), amount -> {
             if (amount != null) {
                 String code = amount.getCode();
+                if (!code.equals(model.getCode().get())) {
+                    // Text typed in the previous currency says nothing about this amount.
+                    pendingUserEdit = Optional.empty();
+                    editInProgress = false;
+                }
                 model.getCode().set(code);
 
                 boolean wasEditable = model.getEditable().get();
@@ -175,7 +180,7 @@ public class MuSigAmountTextInputController implements Controller {
 
     // The completed edit: fires once when the focus leaves the field, on Enter or when the whole
     // text is set, with the last value that parsed. A field left empty, an edit from before a
-    // deactivation, or a value in a currency the field no longer shows commits nothing.
+    // deactivation, or an edit ended by a change of currency commits nothing.
     public void setUserCommitHandler(@Nullable Consumer<Monetary> handler) {
         userCommitHandler = handler;
     }
@@ -313,8 +318,7 @@ public class MuSigAmountTextInputController implements Controller {
         pendingUserEdit = Optional.empty();
         editInProgress = false;
         if (userCommitHandler != null) {
-            userEdit.filter(amount -> amount.getCode().equals(model.getCode().get()))
-                    .ifPresent(userCommitHandler);
+            userEdit.ifPresent(userCommitHandler);
         }
     }
 }

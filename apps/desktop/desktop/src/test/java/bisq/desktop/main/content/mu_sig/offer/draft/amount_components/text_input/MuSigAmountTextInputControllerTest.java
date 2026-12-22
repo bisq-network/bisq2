@@ -639,6 +639,26 @@ class MuSigAmountTextInputControllerTest {
         assertThat(textField.getText()).isEqualTo("500.00");
     }
 
+    @Test
+    void aCurrencyChangeDuringAnEditRendersTheNewAmountAtOnce(FxRobot robot) {
+        installCommitHandler();
+        robot.interact(() -> controller.setAmount(Fiat.fromFaceValue(500, "USD")));
+        robot.interact(() -> {
+            textField.requestFocus();
+            textField.selectAll();
+        });
+        robot.write("80");
+        robot.interact(() -> controller.setAmount(Coin.asBtcFromFaceValue(0.01)));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(textField.getText()).isEqualTo("0.01000000");
+        userEdits.clear();
+
+        robot.interact(() -> otherFocusTarget.requestFocus());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(userCommits).isEmpty();
+        assertThat(userEdits).isEmpty();
+    }
+
     // The take consumer: an edit it cannot apply (empty or unparsable text) keeps its amount, and it
     // reports the input as not applied from within the edit.
     private void reportEditsLikeTheTakeFlow() {
