@@ -48,6 +48,10 @@ public class MuSigAmountTextInputModel implements Model {
     // domain amount that gets reviewed and published.
     private final BooleanProperty editable = new SimpleBooleanProperty(true);
 
+    // Incremented when the field's undo history has to end, i.e. after the render of a change of
+    // currency: undo would otherwise put back text of the previous currency.
+    private final IntegerProperty undoHistoryResets = new SimpleIntegerProperty();
+
     private final IntegerProperty sumOfNumChars = new SimpleIntegerProperty();
     private final DoubleProperty amountFieldWidth = new SimpleDoubleProperty();
     private final DoubleProperty dashFieldWidth = new SimpleDoubleProperty();
