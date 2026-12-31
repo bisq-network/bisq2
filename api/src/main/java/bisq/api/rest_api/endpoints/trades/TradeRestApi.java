@@ -505,7 +505,8 @@ public class TradeRestApi extends RestApiBase {
             encoded = Res.encode("bisqEasy.tradeState.info.seller.phase3a.tradeLogMessage.noProofProvided", userName);
         } else {
             String btcRailName = paymentRail.name();
-            String proofType = Res.get("bisqEasy.tradeState.info.seller.phase3a.tradeLogMessage.paymentProof." + btcRailName);
+            // English, as the peer translates it
+            String proofType = Res.getEnglish("bisqEasy.tradeState.info.seller.phase3a.tradeLogMessage.paymentProof." + btcRailName);
             encoded = Res.encode("bisqEasy.tradeState.info.seller.phase3a.tradeLogMessage", userName, proofType, paymentProof.get());
         }
         bisqEasyOpenTradeChannelService.sendTradeLogMessage(encoded, channel);

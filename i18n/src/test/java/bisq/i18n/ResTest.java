@@ -91,6 +91,39 @@ public class ResTest {
     }
 
     @Test
+    public void testDecodeTranslatesEnglishPaymentProofLabel() {
+        String key = "bisqEasy.tradeState.info.seller.phase3a.tradeLogMessage";
+        try {
+            Res.setAndApplyLanguageTag("es");
+            assertEquals("Alice ha iniciado el pago en Bitcoin. ID de la transacción: 'tx'",
+                    Res.decode(Res.encode(key, "Alice", "Transaction ID", "tx")));
+            assertEquals("Alice ha iniciado el pago en Bitcoin. Preimagen: 'tx'",
+                    Res.decode(Res.encode(key, "Alice", "Preimage", "tx")));
+            // Only the label argument, only an exact match
+            assertEquals("Transaction ID ha iniciado el pago en Bitcoin. ID de la transacción: 'Transaction ID'",
+                    Res.decode(Res.encode(key, "Transaction ID", "Transaction ID", "Transaction ID")));
+            assertEquals("Alice ha iniciado el pago en Bitcoin. transaction id: 'tx'",
+                    Res.decode(Res.encode(key, "Alice", "transaction id", "tx")));
+            // A label in another language is shown as sent
+            assertEquals("Alice ha iniciado el pago en Bitcoin. Transaktions-ID: 'tx'",
+                    Res.decode(Res.encode(key, "Alice", "Transaktions-ID", "tx")));
+            // Peer placeholders stay literal
+            assertEquals("{1} ha iniciado el pago en Bitcoin. ID de la transacción: '{0}'",
+                    Res.decode(Res.encode(key, "{1}", "Transaction ID", "{0}")));
+            // Not in another message, nor with another argument count
+            assertEquals("Transaction ID ha iniciado el pago en Bitcoin.",
+                    Res.decode(Res.encode(key + ".noProofProvided", "Transaction ID")));
+            assertFalse(Res.decode(Res.encode(key, "Alice", "Transaction ID", "tx", "extra")).contains("ID de la transacción"));
+            // An empty proof is dropped by the split, so the label is not translated
+            assertFalse(Res.decode(Res.encode(key, "Alice", "Transaction ID", "")).contains("ID de la transacción"));
+            assertEquals("Transaction ID", Res.getEnglish(key + ".paymentProof.MAIN_CHAIN"));
+            assertEquals(Res.get("no.such.key"), Res.getEnglish("no.such.key"));
+        } finally {
+            Res.setAndApplyLanguageTag("en");
+        }
+    }
+
+    @Test
     public void testDecodeNeverThrows() {
         String key = "bisqEasy.openTrades.tradeLogMessage.cancelled";
         for (String text : textsUpToLength(4, 'a', '{', '}', '\'', PARAM_SEPARATOR, ARGS_SEPARATOR)) {

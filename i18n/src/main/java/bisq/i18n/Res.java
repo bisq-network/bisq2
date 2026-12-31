@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.MissingResourceException;
+import java.util.Optional;
 import java.util.ResourceBundle;
 
 import static com.google.common.base.Preconditions.checkArgument;
@@ -240,6 +241,26 @@ public class Res {
     }
 
     /**
+     * English text of the key, for an argument of an encoded text that the receiver translates itself.
+     */
+    public static String getEnglish(String key) {
+        return findEnglish(key).orElseGet(() -> get(key));
+    }
+
+    private static Optional<String> findEnglish(String key) {
+        for (String bundleName : bundleNames) {
+            try {
+                ResourceBundle bundle = ResourceBundle.getBundle(bundleName, Locale.ROOT, BCP47_CONTROL);
+                if (bundle.containsKey(key)) {
+                    return Optional.of(bundle.getString(key));
+                }
+            } catch (MissingResourceException ignore) {
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
      * Expecting to have i18n keys with '.1' and '.*' postfix for singular and plural handling.
      * Additionally, a '.0' postfix handles 0 values.
      */
@@ -291,7 +312,29 @@ public class Res {
 
         String argumentList = tokens[1];
         Object[] arguments = argumentList.split(String.valueOf(ARGS_SEPARATOR));
-        return Res.get(key, arguments);
+        return Res.get(key, localizePaymentProofLabel(key, arguments));
+    }
+
+    private static final String PAYMENT_PROOF_LOG_KEY = "bisqEasy.tradeState.info.seller.phase3a.tradeLogMessage";
+    private static final List<String> PAYMENT_PROOF_LABEL_KEYS = List.of(
+            PAYMENT_PROOF_LOG_KEY + ".paymentProof.MAIN_CHAIN",
+            PAYMENT_PROOF_LOG_KEY + ".paymentProof.LN"
+    );
+
+    // Senders send the proof label in English, older ones in their own language. Only an exact English match is
+    // translated, any other value is shown as sent.
+    private static Object[] localizePaymentProofLabel(String key, Object[] arguments) {
+        if (!PAYMENT_PROOF_LOG_KEY.equals(key) || arguments.length != 3) {
+            return arguments;
+        }
+        for (String labelKey : PAYMENT_PROOF_LABEL_KEYS) {
+            if (findEnglish(labelKey).filter(arguments[1]::equals).isPresent()) {
+                Object[] localized = arguments.clone();
+                localized[1] = get(labelKey);
+                return localized;
+            }
+        }
+        return arguments;
     }
 }
 

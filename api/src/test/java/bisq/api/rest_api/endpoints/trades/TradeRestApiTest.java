@@ -77,6 +77,7 @@ class TradeRestApiTest {
     private static final String TRADE_ID = "trade-1";
     private static final String ACCOUNT_DATA = "Peter Tosh, 123456789";
     private static final String USER_NAME = "alice";
+    private static final String PAYMENT_PROOF_LOG_KEY = "bisqEasy.tradeState.info.seller.phase3a.tradeLogMessage";
 
     private final ChatService chatService = mock(ChatService.class, RETURNS_DEEP_STUBS);
     private final BisqEasyTradeService bisqEasyTradeService = mock(BisqEasyTradeService.class);
@@ -203,12 +204,45 @@ class TradeRestApiTest {
         verify(bisqEasyTradeService).rejectTrade(openTrade);
     }
 
+    @Test
+    void sellerConfirmBtcSentEventSendsTheTransactionIdLabelInEnglish() {
+        givenOpenTradeWithChannel(BitcoinPaymentRail.MAIN_CHAIN);
+
+        processTradeEventInSpanish(TradeEventTypeDto.SELLER_CONFIRM_BTC_SENT, "txid");
+
+        verify(openTradeChannelService()).sendTradeLogMessage(
+                Res.encode(PAYMENT_PROOF_LOG_KEY, USER_NAME, "Transaction ID", "txid"), channel);
+    }
+
+    @Test
+    void sellerConfirmBtcSentEventSendsThePreimageLabelInEnglish() {
+        givenOpenTradeWithChannel(BitcoinPaymentRail.LN);
+
+        processTradeEventInSpanish(TradeEventTypeDto.SELLER_CONFIRM_BTC_SENT, "preimage");
+
+        verify(openTradeChannelService()).sendTradeLogMessage(
+                Res.encode(PAYMENT_PROOF_LOG_KEY, USER_NAME, "Preimage", "preimage"), channel);
+    }
+
+    private void processTradeEventInSpanish(TradeEventTypeDto tradeEventType, String data) {
+        try {
+            Res.setAndApplyLanguageTag("es");
+            processTradeEvent(tradeEventType, data);
+        } finally {
+            Res.setAndApplyLanguageTag("en");
+        }
+    }
+
     private void givenOpenTradeWithChannel() {
+        givenOpenTradeWithChannel(BitcoinPaymentRail.MAIN_CHAIN);
+    }
+
+    private void givenOpenTradeWithChannel(BitcoinPaymentRail paymentRail) {
         when(channel.getMyUserIdentity().getUserName()).thenReturn(USER_NAME);
         when(openTradeChannelService().findChannelByTradeId(TRADE_ID)).thenReturn(Optional.of(channel));
         // Deep stubs cannot provide the payment rail enum
         BitcoinPaymentMethod paymentMethod = mock(BitcoinPaymentMethod.class);
-        doReturn(BitcoinPaymentRail.MAIN_CHAIN).when(paymentMethod).getPaymentRail();
+        doReturn(paymentRail).when(paymentMethod).getPaymentRail();
         when(openTrade.getContract().getBaseSidePaymentMethodSpec().getPaymentMethod()).thenReturn(paymentMethod);
         when(bisqEasyTradeService.findOpenTrade(TRADE_ID)).thenReturn(Optional.of(openTrade));
     }
@@ -219,8 +253,12 @@ class TradeRestApiTest {
     }
 
     private Response processTradeEvent(TradeEventTypeDto tradeEventType) {
+        return processTradeEvent(tradeEventType, null);
+    }
+
+    private Response processTradeEvent(TradeEventTypeDto tradeEventType, String data) {
         AsyncResponse asyncResponse = mock(AsyncResponse.class);
-        restApi().processTradeEvent(TRADE_ID, new TradeEventDto(tradeEventType, null), asyncResponse);
+        restApi().processTradeEvent(TRADE_ID, new TradeEventDto(tradeEventType, data), asyncResponse);
         ArgumentCaptor<Response> response = ArgumentCaptor.forClass(Response.class);
         verify(asyncResponse).resume(response.capture());
         return response.getValue();
