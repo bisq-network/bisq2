@@ -400,6 +400,9 @@ public class MuSigTakeOfferPaymentController implements Controller {
                                 acceptedCountries, methodName));
             }
             case BANK -> {
+                if (mismatch.acceptedValues().isEmpty()) {
+                    yield Res.get("muSig.offer.taker.payment.noAccountOverlay.reason.bank.noAcceptedBank", methodName);
+                }
                 String acceptedBanks = String.join(", ", mismatch.acceptedValues());
                 yield mismatch.accountValue()
                         .map(bankId -> Res.get("muSig.offer.taker.payment.noAccountOverlay.reason.bank",
