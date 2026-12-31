@@ -34,6 +34,7 @@ import bisq.account.accounts.fiat.FasterPaymentsAccount;
 import bisq.account.accounts.fiat.HalCashAccount;
 import bisq.account.accounts.fiat.ImpsAccount;
 import bisq.account.accounts.fiat.InteracETransferAccount;
+import bisq.account.accounts.fiat.MbWayAccount;
 import bisq.account.accounts.fiat.MercadoPagoAccount;
 import bisq.account.accounts.fiat.MoneseAccount;
 import bisq.account.accounts.fiat.MoneyBeamAccount;
@@ -93,6 +94,7 @@ import bisq.desktop.main.content.user.accounts.fiat_accounts.details.FasterPayme
 import bisq.desktop.main.content.user.accounts.fiat_accounts.details.HalCashAccountDetails;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.details.ImpsAccountDetails;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.details.InteracETransferAccountDetails;
+import bisq.desktop.main.content.user.accounts.fiat_accounts.details.MbWayAccountDetails;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.details.MercadoPagoAccountDetails;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.details.MoneseAccountDetails;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.details.MoneyBeamAccountDetails;
@@ -403,6 +405,8 @@ public class FiatPaymentAccountsController implements Controller {
                     new PerfectMoneyAccountDetails((PerfectMoneyAccount) account, accountTimestampService);
             case PIN_4 ->
                     new Pin4AccountDetails((Pin4Account) account, accountTimestampService);
+            case MB_WAY ->
+                    new MbWayAccountDetails((MbWayAccount) account, accountTimestampService);
             case PIX -> new PixAccountDetails((PixAccount) account, accountTimestampService);
             case PROMPT_PAY ->
                     new PromptPayAccountDetails((PromptPayAccount) account, accountTimestampService);

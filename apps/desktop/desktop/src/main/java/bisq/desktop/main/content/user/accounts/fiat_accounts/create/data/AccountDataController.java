@@ -38,6 +38,7 @@ import bisq.desktop.main.content.user.accounts.fiat_accounts.create.data.form.Fo
 import bisq.desktop.main.content.user.accounts.fiat_accounts.create.data.form.HalCashFormController;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.create.data.form.ImpsFormController;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.create.data.form.InteracETransferFormController;
+import bisq.desktop.main.content.user.accounts.fiat_accounts.create.data.form.MbWayFormController;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.create.data.form.MercadoPagoFormController;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.create.data.form.MoneseFormController;
 import bisq.desktop.main.content.user.accounts.fiat_accounts.create.data.form.MoneyBeamFormController;
@@ -163,6 +164,7 @@ public class AccountDataController implements Controller {
             case HAL_CASH -> new HalCashFormController(serviceProvider);
             case IMPS -> new ImpsFormController(serviceProvider);
             case INTERAC_E_TRANSFER -> new InteracETransferFormController(serviceProvider);
+            case MB_WAY -> new MbWayFormController(serviceProvider);
             case MERCADO_PAGO -> new MercadoPagoFormController(serviceProvider);
             case MONESE -> new MoneseFormController(serviceProvider);
             case MONEY_BEAM -> new MoneyBeamFormController(serviceProvider);

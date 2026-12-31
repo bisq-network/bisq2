@@ -113,6 +113,10 @@ public enum FiatPaymentRail implements PaymentRail {
     // Not added due lack of language support and low usage
     // JAPAN_BANK = new PaymentMethod(JAPAN_BANK_ID, DAY, DEFAULT_TRADE_LIMIT_LOW_RISK),
 
+    MB_WAY(countryFromCode("PT"),
+            FiatCurrencyRepository.getCurrencyByCode("EUR"),
+            FiatPaymentMethodChargebackRisk.LOW),
+
     MERCADO_PAGO(countryFromCode("AR"),
             FiatCurrencyRepository.getCurrencyByCode("ARS"),
             FiatPaymentMethodChargebackRisk.MODERATE),
@@ -337,6 +341,7 @@ public enum FiatPaymentRail implements PaymentRail {
             case HAL_CASH -> TradeDuration.HOURS_24;
             case IMPS -> TradeDuration.HOURS_24;
             case INTERAC_E_TRANSFER -> TradeDuration.HOURS_24;
+            case MB_WAY -> TradeDuration.DAYS_4;
             case MERCADO_PAGO -> TradeDuration.HOURS_24;
             case MONESE -> TradeDuration.HOURS_24;
             case MONEY_BEAM -> TradeDuration.HOURS_24;
