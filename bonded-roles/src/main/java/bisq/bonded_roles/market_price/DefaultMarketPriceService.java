@@ -62,6 +62,11 @@ public class DefaultMarketPriceService extends RateLimitedPersistenceClient<Mark
     private final AuthorizedBondedRolesService authorizedBondedRolesService;
     @Getter
     private final Optional<MarketPriceRequestService> marketPriceRequestService;
+    // Applies one update of the prices at a time, so the snapshot and the observable map get the updates in the same
+    // order. The observers of the market prices run while the lock is held, and some of them take locks of their own.
+    // So code which applies prices must not hold a lock which an observer may take. Readers of the snapshot never take
+    // this lock.
+    private final Object applyNewMapLock = new Object();
     private Pin marketPriceByCurrencyMapPin;
     @Getter
     private Optional<AuthorizedBondedRole> marketPriceProvidingOracle = Optional.empty();
@@ -162,7 +167,7 @@ public class DefaultMarketPriceService extends RateLimitedPersistenceClient<Mark
 
     @Override
     public Optional<MarketPrice> findMarketPrice(Market market) {
-        return Optional.ofNullable(getMarketPriceByCurrencyMap().get(market));
+        return Optional.ofNullable(getMarketPriceSnapshot().get(market));
     }
 
     @Override
@@ -178,12 +183,17 @@ public class DefaultMarketPriceService extends RateLimitedPersistenceClient<Mark
 
     @Override
     public ReadOnlyObservableMap<Market, MarketPrice> getMarketPriceByCurrencyMap() {
-        return persistableStore.getMarketPriceByCurrencyMap();
+        return persistableStore.getReadOnlyMarketPriceByCurrencyMap();
+    }
+
+    @Override
+    public Map<Market, MarketPrice> getMarketPriceSnapshot() {
+        return persistableStore.getMarketPriceSnapshot();
     }
 
     @Override
     public boolean hasMarketPrice(Market market) {
-        return getMarketPriceByCurrencyMap().containsKey(market);
+        return getMarketPriceSnapshot().containsKey(market);
     }
 
 
@@ -205,12 +215,14 @@ public class DefaultMarketPriceService extends RateLimitedPersistenceClient<Mark
             return;
         }
 
-        Map<Market, MarketPrice> mapOfNewEntries = getMapOfNewEntries(withPositivePrices(newMap));
-        if (mapOfNewEntries.isEmpty()) {
-            return;
+        synchronized (applyNewMapLock) {
+            Map<Market, MarketPrice> mapOfNewEntries = getMapOfNewEntries(withPositivePrices(newMap));
+            if (mapOfNewEntries.isEmpty()) {
+                return;
+            }
+            persistableStore.putAllMarketPrices(mapOfNewEntries);
+            persist();
         }
-        getMarketPriceByCurrencyMap().putAll(mapOfNewEntries);
-        persist();
     }
 
     // The oracle data can contain a price which is not positive, for example from an oracle node of an earlier version.
@@ -230,10 +242,10 @@ public class DefaultMarketPriceService extends RateLimitedPersistenceClient<Mark
 
     // Filters the new map for new entries or entries with a newer timestamp as the existing one.
     private Map<Market, MarketPrice> getMapOfNewEntries(Map<Market, MarketPrice> newMap) {
-        Map<Market, MarketPrice> marketPriceByCurrencyMap = getMarketPriceByCurrencyMap();
+        Map<Market, MarketPrice> marketPriceSnapshot = getMarketPriceSnapshot();
         return newMap.entrySet().stream()
                 .filter(e -> {
-                    MarketPrice marketPrice = marketPriceByCurrencyMap.get(e.getKey());
+                    MarketPrice marketPrice = marketPriceSnapshot.get(e.getKey());
                     if (marketPrice == null) {
                         return true;
                     }

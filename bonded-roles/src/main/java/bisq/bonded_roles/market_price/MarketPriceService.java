@@ -24,6 +24,7 @@ import bisq.common.monetary.PriceQuote;
 import bisq.common.observable.ReadOnlyObservable;
 import bisq.common.observable.map.ReadOnlyObservableMap;
 
+import java.util.Map;
 import java.util.Optional;
 
 public interface MarketPriceService extends Service {
@@ -38,6 +39,13 @@ public interface MarketPriceService extends Service {
     PriceQuote getMarketPriceQuoteOrThrow(Market market);
 
     ReadOnlyObservableMap<Market, MarketPrice> getMarketPriceByCurrencyMap();
+
+    /**
+     * All market prices as one unmodifiable map. A snapshot never contains a part of an update. It can still hold
+     * prices of different ages, because an update replaces only the prices of the markets for which it has a newer
+     * price. Code which needs the prices of more than one market for one result reads them from one snapshot.
+     */
+    Map<Market, MarketPrice> getMarketPriceSnapshot();
 
     boolean hasMarketPrice(Market market);
 

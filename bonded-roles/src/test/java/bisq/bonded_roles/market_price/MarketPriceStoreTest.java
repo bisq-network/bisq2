@@ -24,6 +24,8 @@ import bisq.i18n.Res;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -43,13 +45,29 @@ class MarketPriceStoreTest {
         MarketPrice eurPrice = marketPrice(PriceQuote.fromFiatPrice(-1000, "EUR"));
         MarketPrice chfPrice = marketPrice(PriceQuote.fromFiatPrice(0, "CHF"));
         MarketPriceStore persisted = new MarketPriceStore();
-        persisted.getMarketPriceByCurrencyMap().put(usdPrice.getMarket(), usdPrice);
-        persisted.getMarketPriceByCurrencyMap().put(eurPrice.getMarket(), eurPrice);
-        persisted.getMarketPriceByCurrencyMap().put(chfPrice.getMarket(), chfPrice);
+        persisted.putAllMarketPrices(Map.of(usdPrice.getMarket(), usdPrice,
+                eurPrice.getMarket(), eurPrice,
+                chfPrice.getMarket(), chfPrice));
 
         MarketPriceStore loaded = MarketPriceStore.fromProto(persisted.toProto(false));
 
-        assertThat(loaded.getMarketPriceByCurrencyMap()).containsOnlyKeys(MarketRepository.getUSDBitcoinMarket());
+        assertThat(loaded.getReadOnlyMarketPriceByCurrencyMap()).containsOnlyKeys(MarketRepository.getUSDBitcoinMarket());
+    }
+
+    @Test
+    void loadedPricesAreInTheSnapshot() throws UnresolvableProtobufException {
+        MarketPrice usdPrice = marketPrice(PriceQuote.fromFiatPrice(60000, "USD"));
+        MarketPriceStore persisted = new MarketPriceStore();
+        persisted.putAllMarketPrices(Map.of(usdPrice.getMarket(), usdPrice));
+        MarketPriceStore store = new MarketPriceStore();
+        MarketPrice eurPrice = marketPrice(PriceQuote.fromFiatPrice(55000, "EUR"));
+        store.putAllMarketPrices(Map.of(eurPrice.getMarket(), eurPrice));
+
+        store.applyPersisted(MarketPriceStore.fromProto(persisted.toProto(false)));
+
+        assertThat(store.getMarketPriceSnapshot()).containsOnlyKeys(MarketRepository.getUSDBitcoinMarket());
+        assertThat(store.getMarketPriceSnapshot().get(MarketRepository.getUSDBitcoinMarket()).getPriceQuote())
+                .isEqualTo(usdPrice.getPriceQuote());
     }
 
     private static MarketPrice marketPrice(PriceQuote priceQuote) {
