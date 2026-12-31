@@ -492,6 +492,7 @@ public class TakeOfferUseCase extends DraftOfferUseCase {
         // step and would stay blocked with no field to recover from.
         userAmountInputCauseValid = true;
         amountConstraintsCauseValid = true;
+        amountService.setUserAmountInputApplied(true);
         // The persisted input-side preference (shared with the create-offer flow) must be
         // restored before any input-side range or slider value is published, as those are
         // denominated in the input side.
@@ -586,6 +587,7 @@ public class TakeOfferUseCase extends DraftOfferUseCase {
 
     private void publishAmountValid() {
         amountService.setAmountValid(amountConstraintsCauseValid && userAmountInputCauseValid);
+        amountService.setUserAmountInputApplied(userAmountInputCauseValid);
     }
 
     private synchronized void recalculateAmountConstraints(boolean userInitiated, boolean quoteChanged) {

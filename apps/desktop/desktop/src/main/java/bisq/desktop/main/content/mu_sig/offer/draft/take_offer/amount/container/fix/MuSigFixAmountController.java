@@ -80,6 +80,12 @@ public class MuSigFixAmountController implements Controller {
             UIThread.run(this::applyAllAmounts);
         }));
 
+        // A cleared or unapplicable input keeps the previous amount in the domain; the field shows no
+        // amount until the domain applies one again (typed input, slider, input side switch).
+        pins.add(takeOfferAmountService.userAmountInputAppliedObservable().addObserver(applied -> {
+            UIThread.run(() -> amountTextInputController.setUserInputApplied(takeOfferAmountService.isUserAmountInputApplied()));
+        }));
+
         // Origin separation: only user-typed edits feed the domain. The component's programmatic
         // setAmount() (from applyInputAmount/applyAllAmounts) and EasyBind's at-registration
         // fire never reach this handler, so a lossy display value cannot be converted back and

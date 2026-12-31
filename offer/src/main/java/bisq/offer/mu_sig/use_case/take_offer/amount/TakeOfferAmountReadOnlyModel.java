@@ -69,4 +69,11 @@ public interface TakeOfferAmountReadOnlyModel {
     ReadOnlyObservable<Boolean> amountValidObservable();
 
     boolean isAmountValid();
+
+
+    // False while the last amount input could not be applied, e.g. a cleared field: the retained
+    // pair is kept for recovery but is not what the user entered.
+    ReadOnlyObservable<Boolean> userAmountInputAppliedObservable();
+
+    boolean isUserAmountInputApplied();
 }
