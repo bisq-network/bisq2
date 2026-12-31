@@ -181,6 +181,8 @@ public abstract class Overlay<T extends Overlay<T>> {
     private boolean showBusyAnimation;
     protected boolean hideCloseButton;
     protected boolean isDisplayed;
+    // The buttons stay active while the hide animation runs. No handler must run for an overlay which is closing.
+    private boolean isClosing;
     protected boolean useBgEffect = true;
     @Getter
     protected final BooleanProperty isHiddenProperty = new SimpleBooleanProperty();
@@ -267,6 +269,7 @@ public abstract class Overlay<T extends Overlay<T>> {
     }
 
     public void hide() {
+        isClosing = true;
         if (gridPane != null) {
             animateHide();
         }
@@ -694,6 +697,7 @@ public abstract class Overlay<T extends Overlay<T>> {
 
             animateDisplay();
             isDisplayed = true;
+            isClosing = false;
         }
     }
 
@@ -1129,6 +1133,9 @@ public abstract class Overlay<T extends Overlay<T>> {
             actionButton.setDefaultButton(true);
 
             actionButton.setOnAction(event -> {
+                if (isClosing) {
+                    return;
+                }
                 if (doCloseOnAction) {
                     hide();
                 }
@@ -1139,6 +1146,9 @@ public abstract class Overlay<T extends Overlay<T>> {
         if (useSecondaryActionButton) {
             secondaryActionButton = new Button(secondaryActionButtonText);
             secondaryActionButton.setOnAction(event -> {
+                if (isClosing) {
+                    return;
+                }
                 if (doCloseOnSecondaryAction) {
                     hide();
                 }
@@ -1165,6 +1175,9 @@ public abstract class Overlay<T extends Overlay<T>> {
     }
 
     protected void doClose() {
+        if (isClosing) {
+            return;
+        }
         hide();
         closeHandlerOptional.ifPresent(Runnable::run);
     }
