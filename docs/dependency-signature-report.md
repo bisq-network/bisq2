@@ -19,19 +19,19 @@ Refresh the metadata before regenerating this report:
 
 | Metric | Count |
 | --- | ---: |
-| Resolved external modules | 229 |
-| Modules with PGP-signed artifacts only | 221 |
+| Resolved external modules | 228 |
+| Modules with PGP-signed artifacts only | 220 |
 | Modules using checksum-only artifacts only | 8 |
 | Modules with mixed signed/checksum-only artifacts | 0 |
 | Modules missing verification metadata | 0 |
-| Verified artifacts | 329 |
-| PGP-signed artifacts | 308 |
+| Verified artifacts | 326 |
+| PGP-signed artifacts | 305 |
 | Checksum-only artifacts | 21 |
 | Resolved executable artifacts missing explicit metadata | 0 |
 | Stale executable metadata entries for unresolved versions | 0 |
-| Signer keys found in exported keyring | 81 / 81 |
-| Signer keys with name or email | 49 / 81 |
-| Signer keys with creation date | 81 / 81 |
+| Signer keys found in exported keyring | 79 / 79 |
+| Signer keys with name or email | 47 / 79 |
+| Signer keys with creation date | 79 / 79 |
 
 ## Handling Transitive Dependencies
 
@@ -84,11 +84,10 @@ Gradle also verifies parent POMs, imported BOMs and artifacts of other platforms
 | `com.google.code.gson:gson:2.13.2` | transitive | PGP signed | 1 signed / 0 checksum | `BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16<br><br>`C7BE5BCC9FEC15518CFDA882B0F3710FA64900E7`<br>created 2016-06-10 |
 | `com.google.code.gson:gson:2.14.0` | direct | PGP signed | 1 signed / 0 checksum | `BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16<br><br>`C7BE5BCC9FEC15518CFDA882B0F3710FA64900E7`<br>created 2016-06-10 |
 | `com.google.errorprone:error_prone_annotations:2.27.0` | transitive | PGP signed | 1 signed / 0 checksum | `BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16<br><br>`EE0CA873074092F806F59B65D364ABAA39A47320`<br>created 2022-01-28 |
-| `com.google.errorprone:error_prone_annotations:2.47.0` | transitive | PGP signed | 1 signed / 0 checksum | `BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16<br><br>`EE0CA873074092F806F59B65D364ABAA39A47320`<br>created 2022-01-28 |
-| `com.google.errorprone:error_prone_annotations:2.49.0` | transitive | PGP signed | 1 signed / 0 checksum | `BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16<br><br>`EE0CA873074092F806F59B65D364ABAA39A47320`<br>created 2022-01-28 |
+| `com.google.errorprone:error_prone_annotations:2.52.0` | transitive | PGP signed | 1 signed / 0 checksum | `BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16<br><br>`EE0CA873074092F806F59B65D364ABAA39A47320`<br>created 2022-01-28 |
 | `com.google.gradle:osdetector-gradle-plugin:1.7.3` | transitive | PGP signed | 2 signed / 0 checksum | `1DBB44E80F61493D6369B5FB95C15058A5EDA4F1`<br>Eric Anderson (Maven Central)<br>`ejona@google.com`<br>created 2015-03-17<br><br>`BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16 |
 | `com.google.guava:failureaccess:1.0.3` | transitive | PGP signed | 1 signed / 0 checksum | `BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16 |
-| `com.google.guava:guava:33.6.0-jre` | direct | PGP signed | 1 signed / 0 checksum | `BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16 |
+| `com.google.guava:guava:33.8.0-jre` | direct | PGP signed | 1 signed / 0 checksum | `BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16 |
 | `com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava` | transitive | PGP signed | 2 signed / 0 checksum | `BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16 |
 | `com.google.j2objc:j2objc-annotations:3.1` | transitive | PGP signed | 1 signed / 0 checksum | `BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16<br><br>`C3259D20DAEC4ACE6D57CC83340B090F727518D8`<br>Thomas Ball<br>`tball@google.com`<br>created 2025-08-13 |
 | `com.google.protobuf:protobuf-gradle-plugin:0.9.4` | direct | PGP signed | 2 signed / 0 checksum | `1A55F091AD28C07F831FA44D7905DE25C78AD456`<br>created 2023-07-10<br><br>`B02335AA54CCF21E52BBF9ABD9C565AA72BA2FDD`<br>created 2018-04-27<br><br>`BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE`<br>Christopher Povirk<br>`cpovirk@google.com`<br>created 2012-02-16 |
@@ -108,7 +107,6 @@ Gradle also verifies parent POMs, imported BOMs and artifacts of other platforms
 | `de.jensd:fontawesomefx-commons:9.1.2` | direct | PGP signed | 2 signed / 0 checksum | `E6A6566630749F995E4703542C3097C79005FF30`<br>Jens Deters<br>`mail@jensd.de`<br>created 2017-03-27 |
 | `de.jensd:fontawesomefx-materialdesignfont:2.0.26-9.1.2` | direct | PGP signed | 2 signed / 0 checksum | `E6A6566630749F995E4703542C3097C79005FF30`<br>Jens Deters<br>`mail@jensd.de`<br>created 2017-03-27 |
 | `de.jensd:fontawesomefx:8.0.0` | direct | PGP signed | 2 signed / 0 checksum | `D98E48D9AB0116441BBC16CD0F64F95CEF5F0629`<br>Jens Deters<br>`mail@jensd.de`<br>created 2013-07-29<br><br>`E6A6566630749F995E4703542C3097C79005FF30`<br>Jens Deters<br>`mail@jensd.de`<br>created 2017-03-27 |
-| `dev.failsafe:failsafe:3.3.2` | direct | PGP signed | 3 signed / 0 checksum | `C0ED5428ABA8C44ED059C5D408A167AD13E23BEF`<br>Jonathan Halterman<br>`jhalterman@gmail.com`<br>created 2022-02-15<br><br>`CDE577234159E222BC56E50F9C61220417AAA02E`<br>Jonathan Halterman<br>`jhalterman@gmail.com`<br>created 2023-03-20 |
 | `io.github.classgraph:classgraph:4.8.184` | transitive | PGP signed | 1 signed / 0 checksum | `1F47744C9B6E14F2049C2857F1F111AF65925306`<br>Luke Hutchison<br>`luke.hutch@gmail.com`<br>created 2015-01-14 |
 | `io.github.java-diff-utils:java-diff-utils:4.12` | transitive | PGP signed | 1 signed / 0 checksum | `D477D51812E692011DB11E66A6EA2E2BF22E0543`<br>created 2013-10-05 |
 | `io.grpc:grpc-api:1.81.0` | transitive | PGP signed | 1 signed / 0 checksum | `B02335AA54CCF21E52BBF9ABD9C565AA72BA2FDD`<br>created 2018-04-27 |
@@ -263,6 +261,7 @@ Gradle also verifies parent POMs, imported BOMs and artifacts of other platforms
 | `org.jetbrains:annotations:13.0` | direct | PGP signed | 2 signed / 0 checksum | `2E3A1AFFE42B5F53AF19F780BCF4173966770193`<br>IntelliJ IDEA Sign Key<br>`intellij-idea-sign-key-noreply@jetbrains.com`<br>created 2013-12-10 |
 | `org.jetbrains:annotations:26.1.0` | direct | PGP signed | 1 signed / 0 checksum | `33FD4BFD33554634053D73C0C2148900BCD3C2AF`<br>Download<br>`download@jetbrains.com`<br>created 2021-03-15 |
 | `org.jspecify:jspecify:1.0.0` | transitive | PGP signed | 3 signed / 0 checksum | `41CD49B4EF5876F9E9F691DABAC30622339994C4`<br>Chris Povirk<br>`cpovirk@google.com`<br>created 2017-06-22 |
+| `org.jspecify:jspecify:1.0.1` | transitive | PGP signed | 1 signed / 0 checksum | `41CD49B4EF5876F9E9F691DABAC30622339994C4`<br>Chris Povirk<br>`cpovirk@google.com`<br>created 2017-06-22 |
 | `org.junit.jupiter:junit-jupiter-api:6.0.3` | transitive | PGP signed | 1 signed / 0 checksum | `FF6E2C001948C5F2F38B0CC385911F425EC61B51`<br>Marc Philipp<br>`marc@junit.org`<br>created 2018-04-08 |
 | `org.junit.jupiter:junit-jupiter-engine:6.0.3` | direct | PGP signed | 1 signed / 0 checksum | `FF6E2C001948C5F2F38B0CC385911F425EC61B51`<br>Marc Philipp<br>`marc@junit.org`<br>created 2018-04-08 |
 | `org.junit.jupiter:junit-jupiter-params:6.0.3` | transitive | PGP signed | 1 signed / 0 checksum | `FF6E2C001948C5F2F38B0CC385911F425EC61B51`<br>Marc Philipp<br>`marc@junit.org`<br>created 2018-04-08 |
