@@ -17,6 +17,7 @@
 
 package bisq.offer.mu_sig.use_case.create_offer.amount.limits;
 
+import bisq.bonded_roles.market_price.MarketPrice;
 import bisq.bonded_roles.market_price.MarketPriceService;
 import bisq.common.market.Market;
 import bisq.common.market.MarketRepository;
@@ -61,6 +62,37 @@ public class TradeAmountLimitUtils {
             return Optional.of(new Rates(btcUsd.get(), btcFiat));
         }
         return Optional.of(new Rates(btcUsd.get(), Optional.empty()));
+    }
+
+    // As findRates, but empty also when a market price is older than MarketPrice allows. The market price service keeps
+    // such prices, and the maker rejects a take with them. Used by the copy check; the create and take offer flows
+    // still use findRates.
+    public static Optional<Rates> findValidRates(MarketPriceService marketPriceService, Market market) {
+        checkNotNull(marketPriceService, "marketPriceService must not be null");
+        checkNotNull(market, "market must not be null");
+        Market usdBitcoinMarket = MarketRepository.getUSDBitcoinMarket();
+        Optional<PriceQuote> btcUsd = findValidMarketPriceQuote(marketPriceService, usdBitcoinMarket);
+        if (btcUsd.isEmpty()) {
+            return Optional.empty();
+        }
+        if (market.isBtcFiatMarket()) {
+            Optional<PriceQuote> btcFiat = market.equals(usdBitcoinMarket)
+                    ? btcUsd
+                    : findValidMarketPriceQuote(marketPriceService, market);
+            if (btcFiat.isEmpty()) {
+                return Optional.empty();
+            }
+            return Optional.of(new Rates(btcUsd.get(), btcFiat));
+        }
+        return Optional.of(new Rates(btcUsd.get(), Optional.empty()));
+    }
+
+    // The age and the price come from one snapshot of the market price.
+    public static Optional<PriceQuote> findValidMarketPriceQuote(MarketPriceService marketPriceService, Market market) {
+        return marketPriceService.findMarketPrice(market)
+                .filter(MarketPrice::isValidDate)
+                .map(MarketPrice::getPriceQuote)
+                .filter(quote -> quote.getValue() > 0);
     }
 
     public static TradeAmount toTradeAmountLimit(Rates rates,

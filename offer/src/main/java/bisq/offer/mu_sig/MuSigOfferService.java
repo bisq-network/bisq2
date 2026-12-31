@@ -17,16 +17,21 @@
 
 package bisq.offer.mu_sig;
 
+import bisq.account.accounts.Account;
+import bisq.account.payment_method.PaymentMethod;
 import bisq.common.application.Service;
-import bisq.common.proto.UnresolvableProtobufException;
 import bisq.common.timer.Scheduler;
+import bisq.common.util.StringUtils;
 import bisq.identity.IdentityService;
 import bisq.network.NetworkService;
+import bisq.network.identity.NetworkId;
 import bisq.network.p2p.services.data.BroadcastResult;
+import bisq.offer.options.OfferOptionUtil;
 import bisq.persistence.PersistenceService;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.Collection;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -118,12 +123,12 @@ public class MuSigOfferService implements Service {
         myMuSigOffersService.getActivatedOffers().forEach(this::publishAndAddOffer);
     }
 
-    public MuSigOffer cloneOffer(MuSigOffer offer) {
-        try {
-            return MuSigOffer.fromProto(offer.toProto(true));
-        } catch (UnresolvableProtobufException e) {
-            throw new RuntimeException(e);
-        }
+    public Optional<MuSigOffer> cloneOffer(MuSigOffer offer,
+                                           NetworkId makerNetworkId,
+                                           Collection<Account<? extends PaymentMethod<?>, ?>> accounts) {
+        String newId = StringUtils.createUid();
+        return OfferOptionUtil.createOfferOptionsForNewOfferId(offer.getOfferOptions(), accounts, offer.getId(), newId)
+                .map(offerOptions -> MuSigOffer.cloneWithNewId(offer, newId, makerNetworkId, offerOptions));
     }
 
 

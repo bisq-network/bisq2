@@ -17,7 +17,10 @@
 
 package bisq.offer.mu_sig.use_case.create_offer.amount.limits;
 
+import bisq.bonded_roles.market_price.MarketPrice;
+import bisq.bonded_roles.market_price.MarketPriceService;
 import bisq.common.market.Market;
+import bisq.common.market.MarketRepository;
 import bisq.common.monetary.Fiat;
 import bisq.common.monetary.PriceQuote;
 import bisq.common.monetary.TradeAmount;
@@ -28,6 +31,9 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class TradeAmountLimitUtilsTest {
     private final Market eurMarket = new Market("BTC", "EUR", "Bitcoin", "Euro");
@@ -86,5 +92,49 @@ public class TradeAmountLimitUtilsTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> TradeAmountLimitUtils.toTradeAmountLimit(rates, eurMarket, eurQuote, tenThousandUsd));
+    }
+
+    // The market price service keeps prices older than MarketPrice allows. The maker rejects a take with them.
+    @Test
+    void validRatesAreMissingWhenTheBtcUsdPriceExpired() {
+        MarketPriceService marketPriceService = mock(MarketPriceService.class);
+        MarketPrice btcUsd = marketPrice(PriceQuote.fromFiatPrice(100_000, "USD"), false);
+        MarketPrice btcEur = marketPrice(PriceQuote.fromFiatPrice(90_000, "EUR"), true);
+        when(marketPriceService.findMarketPrice(MarketRepository.getUSDBitcoinMarket())).thenReturn(Optional.of(btcUsd));
+        when(marketPriceService.findMarketPrice(eurMarket)).thenReturn(Optional.of(btcEur));
+
+        assertTrue(TradeAmountLimitUtils.findValidRates(marketPriceService, MarketRepository.getUSDBitcoinMarket()).isEmpty());
+        assertTrue(TradeAmountLimitUtils.findValidRates(marketPriceService, eurMarket).isEmpty());
+    }
+
+    @Test
+    void validRatesAreMissingWhenTheFiatPriceExpired() {
+        MarketPriceService marketPriceService = mock(MarketPriceService.class);
+        MarketPrice btcUsd = marketPrice(PriceQuote.fromFiatPrice(100_000, "USD"), true);
+        MarketPrice btcEur = marketPrice(PriceQuote.fromFiatPrice(90_000, "EUR"), false);
+        when(marketPriceService.findMarketPrice(MarketRepository.getUSDBitcoinMarket())).thenReturn(Optional.of(btcUsd));
+        when(marketPriceService.findMarketPrice(eurMarket)).thenReturn(Optional.of(btcEur));
+
+        assertTrue(TradeAmountLimitUtils.findValidRates(marketPriceService, eurMarket).isEmpty());
+    }
+
+    @Test
+    void validRatesOfFreshPricesArePresent() {
+        MarketPriceService marketPriceService = mock(MarketPriceService.class);
+        MarketPrice btcUsd = marketPrice(PriceQuote.fromFiatPrice(100_000, "USD"), true);
+        MarketPrice btcEur = marketPrice(PriceQuote.fromFiatPrice(90_000, "EUR"), true);
+        when(marketPriceService.findMarketPrice(MarketRepository.getUSDBitcoinMarket())).thenReturn(Optional.of(btcUsd));
+        when(marketPriceService.findMarketPrice(eurMarket)).thenReturn(Optional.of(btcEur));
+
+        Rates rates = TradeAmountLimitUtils.findValidRates(marketPriceService, eurMarket).orElseThrow();
+        assertEquals(btcUsd.getPriceQuote(), rates.btcUsdPriceQuote());
+        assertEquals(btcEur.getPriceQuote(), rates.btcFiatPriceQuote().orElseThrow());
+    }
+
+    private static MarketPrice marketPrice(PriceQuote priceQuote, boolean isValidDate) {
+        MarketPrice marketPrice = mock(MarketPrice.class);
+        when(marketPrice.getPriceQuote()).thenReturn(priceQuote);
+        when(marketPrice.isValidDate()).thenReturn(isValidDate);
+        return marketPrice;
     }
 }
