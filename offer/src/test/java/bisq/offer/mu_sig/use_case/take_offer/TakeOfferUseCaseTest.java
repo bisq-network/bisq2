@@ -35,6 +35,7 @@ import bisq.common.market.MarketRepository;
 import bisq.common.monetary.Coin;
 import bisq.common.monetary.Fiat;
 import bisq.common.monetary.Monetary;
+import bisq.common.monetary.MonetaryRange;
 import bisq.common.monetary.TradeAmount;
 import bisq.common.monetary.TradeAmountRange;
 import bisq.common.monetary.PriceQuote;
@@ -376,12 +377,14 @@ public class TakeOfferUseCaseTest {
         assertNotNull(useCase.getPriceService().getPriceQuote());
         assertNotNull(useCase.getPriceService().getMarketPriceQuote());
         assertNotNull(useCase.getPriceService().getPriceDeviation());
+        assertNotNull(useCase.getAmountService().getInputAmountLimitsInUsd());
         useCase.dispose();
 
         assertNull(useCase.getPriceService().getPriceQuote());
         assertNull(useCase.getPriceService().getMarketPriceQuote());
         assertNull(useCase.getPriceService().getPriceDeviation());
         assertNull(useCase.getAmountService().getFixTradeAmount());
+        assertNull(useCase.getAmountService().getInputAmountLimitsInUsd());
         assertThrows(NullPointerException.class, useCase::getMarket);
     }
 
@@ -1193,6 +1196,52 @@ public class TakeOfferUseCaseTest {
     }
 
     @Test
+    public void inputAmountLimitsInUsdConvertANonUsdRangeAtTheMarketRate() {
+        Market eurMarket = new Market("BTC", "EUR", "Bitcoin", "Euro");
+        stubEurMarketPrice(eurMarket, PriceQuote.fromFiatPrice(80_000, "EUR"));
+
+        // The offer is priced away from the market: its Bitcoin side follows the offer price,
+        // so the USD equivalent must be taken from the fiat side at the market rate.
+        MuSigOffer offer = offerWithMethods(Direction.BUY, advancedCashMethod);
+        Account<?, ?> acAccount = accountFor(advancedCashMethod);
+        TakeOfferUseCase eurUseCase = createUseCase(market -> List.of(acAccount));
+        when(offer.getMarket()).thenReturn(eurMarket);
+        when(offer.getPriceSpec()).thenReturn(new FixPriceSpec(PriceQuote.fromFiatPrice(100_000, "EUR")));
+        when(offer.getAmountSpec()).thenReturn(new QuoteSideRangeAmountSpec(
+                Fiat.fromFaceValue(1_000, "EUR").getValue(), Fiat.fromFaceValue(3_000, "EUR").getValue()));
+        when(offer.hasAmountRange()).thenReturn(true);
+        eurUseCase.initialize(offer);
+
+        // 1 EUR = 1.25 USD at 80,000 EUR and 100,000 USD per BTC.
+        MonetaryRange limitsInUsd = eurUseCase.getAmountService().getInputAmountLimitsInUsd();
+        assertEquals(usd(1250), limitsInUsd.getMin());
+        assertEquals(usd(3750), limitsInUsd.getMax());
+    }
+
+    @Test
+    public void inputAmountLimitsInUsdOfABitcoinSideRangeValueTheFiatToPay() {
+        Market eurMarket = new Market("BTC", "EUR", "Bitcoin", "Euro");
+        stubEurMarketPrice(eurMarket, PriceQuote.fromFiatPrice(80_000, "EUR"));
+
+        // The create offer process stores the Bitcoin side on a Bitcoin-Fiat market. 0.0125 to
+        // 0.0375 BTC at the offer price of 100,000 EUR are 1,250 to 3,750 EUR to pay.
+        MuSigOffer offer = offerWithMethods(Direction.BUY, advancedCashMethod);
+        Account<?, ?> acAccount = accountFor(advancedCashMethod);
+        TakeOfferUseCase eurUseCase = createUseCase(market -> List.of(acAccount));
+        when(offer.getMarket()).thenReturn(eurMarket);
+        when(offer.getPriceSpec()).thenReturn(new FixPriceSpec(PriceQuote.fromFiatPrice(100_000, "EUR")));
+        when(offer.getAmountSpec()).thenReturn(new BaseSideRangeAmountSpec(1_250_000L, 3_750_000L));
+        when(offer.hasAmountRange()).thenReturn(true);
+        eurUseCase.initialize(offer);
+
+        // 1 EUR = 1.25 USD at 80,000 EUR and 100,000 USD per BTC. The Bitcoin at the market price
+        // would be 1,250 to 3,750 USD.
+        MonetaryRange limitsInUsd = eurUseCase.getAmountService().getInputAmountLimitsInUsd();
+        assertEquals(Fiat.fromFaceValue(1562.5, "USD"), limitsInUsd.getMin());
+        assertEquals(Fiat.fromFaceValue(4687.5, "USD"), limitsInUsd.getMax());
+    }
+
+    @Test
     public void fixedAmountOfferInitializesTradeAmountAndSkipsAmountStep() {
         Account<?, ?> wiseAccount = accountFor(wiseMethod);
         TakeOfferUseCase useCase = createUseCase(market -> List.of(wiseAccount));
@@ -1250,6 +1299,8 @@ public class TakeOfferUseCaseTest {
         assertEquals(usd(3000), useCase.getAmountService().getTradeAmountLimits().getMax().getQuoteSideAmount());
         assertEquals(usd(1000), useCase.getAmountService().getInputAmountLimits().getMin());
         assertEquals(usd(3000), useCase.getAmountService().getInputAmountLimits().getMax());
+        assertEquals(usd(1000), useCase.getAmountService().getInputAmountLimitsInUsd().getMin());
+        assertEquals(usd(3000), useCase.getAmountService().getInputAmountLimitsInUsd().getMax());
         assertEquals(usd(2000), useCase.getAmountService().getFixTradeAmount().getQuoteSideAmount());
         assertEquals(0.5, useCase.getAmountService().getFixAmountSliderValue(), 1e-9);
     }
@@ -1266,6 +1317,7 @@ public class TakeOfferUseCaseTest {
         // WISE is a MODERATE chargeback-risk rail: 50% of the 10k USD absolute maximum.
         assertEquals(usd(5000), useCase.getAmountService().getTradeAmountLimits().getMax().getQuoteSideAmount());
         assertEquals(usd(5000), useCase.getAmountService().getInputAmountLimits().getMax());
+        assertEquals(usd(5000), useCase.getAmountService().getInputAmountLimitsInUsd().getMax());
     }
 
     @Test
@@ -1305,6 +1357,7 @@ public class TakeOfferUseCaseTest {
         // Effective maximum = 4000 USD user cap; slider base stays the pre-user range 1000-5000.
         assertEquals(usd(4000), useCase.getAmountService().getTradeAmountLimits().getMax().getQuoteSideAmount());
         assertEquals(usd(5000), useCase.getAmountService().getInputAmountLimits().getMax());
+        assertEquals(usd(5000), useCase.getAmountService().getInputAmountLimitsInUsd().getMax());
         assertEquals(usd(4000), useCase.getAmountService().getUserSpecificTradeAmountLimit().orElseThrow().getQuoteSideAmount());
         assertEquals(0.75, useCase.getAmountService().getUserSpecificTradeAmountLimitAsSliderValue().orElseThrow(), 1e-9);
         // Midpoint of the EFFECTIVE range 1000-4000.

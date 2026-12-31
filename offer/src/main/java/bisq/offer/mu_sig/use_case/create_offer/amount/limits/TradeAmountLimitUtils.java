@@ -63,6 +63,27 @@ public class TradeAmountLimitUtils {
         return Optional.of(new Rates(btcUsd.get(), Optional.empty()));
     }
 
+    /**
+     * The USD equivalent of a trade amount limit: its quote side valued at the given market rates.
+     * On a Bitcoin-Fiat market this is the value of the fiat amount, not of the Bitcoin amount, which
+     * differs if the offer is priced away from the market.
+     */
+    public static Monetary toUsd(Rates rates, Market market, TradeAmount tradeAmount) {
+        checkNotNull(rates, "rates must not be null");
+        checkNotNull(market, "market must not be null");
+        checkNotNull(tradeAmount, "tradeAmount must not be null");
+        Monetary quoteSideAmount = tradeAmount.getQuoteSideAmount();
+        if (!market.isBtcFiatMarket()) {
+            return AmountConversion.btcToUsd(rates.btcUsdPriceQuote(), quoteSideAmount);
+        }
+        if ("USD".equals(quoteSideAmount.getCode())) {
+            return quoteSideAmount;
+        }
+        return AmountConversion.fiatToUsd(rates.btcUsdPriceQuote(),
+                rates.btcFiatPriceQuote().orElseThrow(),
+                quoteSideAmount);
+    }
+
     public static TradeAmount toTradeAmountLimit(Rates rates,
                                                  Market market,
                                                  PriceQuote priceQuote,

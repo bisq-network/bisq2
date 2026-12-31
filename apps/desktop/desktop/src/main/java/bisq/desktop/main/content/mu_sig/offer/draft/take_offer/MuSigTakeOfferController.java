@@ -107,7 +107,8 @@ public class MuSigTakeOfferController extends NavigationController implements In
         view = new MuSigTakeOfferView(model, this);
 
         muSigTakeOfferAmountController = new MuSigTakeOfferAmountController(takeOfferService,
-                this::setMainButtonsVisibleState);
+                this::setMainButtonsVisibleState,
+                this::closeAndNavigateTo);
         muSigTakeOfferPaymentController = new MuSigTakeOfferPaymentController(serviceProvider,
                 takeOfferService,
                 this::setMainButtonsVisibleState);
