@@ -24,7 +24,8 @@ import java.util.Map;
 public class CryptoAddressValidationRepository {
     private static final Map<String, Validation> VALIDATION_BY_CODE = Map.of(
             "XMR", MoneroAddressValidation.getInstance(),
-            "ETH", EtherAddressValidation.getInstance()
+            "ETH", EtherAddressValidation.getInstance(),
+            "MAZA", MazaAddressValidation.getInstance()
     );
 
     public static Validation getValidation(String code) {
