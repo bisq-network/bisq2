@@ -18,20 +18,12 @@
 package bisq.desktop.main.content.mu_sig.offer.draft.take_offer.amount.container.fix;
 
 import bisq.desktop.common.view.View;
-import bisq.desktop.components.containers.Spacer;
 import bisq.desktop.components.controls.BisqMenuItem;
-import bisq.i18n.Res;
-import javafx.geometry.Insets;
+import bisq.desktop.main.content.mu_sig.offer.draft.amount_components.fix.MuSigFixAmountLayout;
 import javafx.geometry.Pos;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
-import lombok.extern.slf4j.Slf4j;
 
-import static bisq.desktop.main.content.mu_sig.offer.draft.amount_components.MuSigAmountLayoutConstants.PADDING;
-import static bisq.desktop.main.content.mu_sig.offer.draft.amount_components.MuSigAmountLayoutConstants.WIDTH;
-
-@Slf4j
 public class MuSigFixAmountView extends View<VBox, MuSigFixAmountModel, MuSigFixAmountController> {
     private final BisqMenuItem inputModeToggle;
     private final FixAmountLayoutHelper layoutHelper;
@@ -46,24 +38,7 @@ public class MuSigFixAmountView extends View<VBox, MuSigFixAmountModel, MuSigFix
         root.setAlignment(Pos.TOP_CENTER);
 
         layoutHelper = new FixAmountLayoutHelper(model);
-        layoutHelper.setVisible(false);
-        layoutHelper.setManaged(false);
-
-        amountInput.setMinWidth(WIDTH);
-        amountInput.setMaxWidth(WIDTH);
-        amountInput.setPadding(new Insets(0, PADDING, 0, PADDING));
-
-        inputModeToggle = new BisqMenuItem("flip-fields-arrows-green", "flip-fields-arrows-white");
-        inputModeToggle.setTooltip(Res.get("muSig.offer.create.amount.selection.flipCurrenciesButton.tooltip"));
-
-        HBox.setMargin(passiveAmount, new Insets(0, 0, 0, 20));
-        HBox passiveAmountAndToggle = new HBox(Spacer.fillHBox(), passiveAmount, Spacer.fillHBox(), inputModeToggle);
-        passiveAmountAndToggle.setPadding(new Insets(0, 10, 0, 10));
-
-        Pane amountInputHBoxPane = new Pane(layoutHelper, amountInput);
-
-        VBox.setMargin(amountSlider, new Insets(32.5, 0, 0, 0));
-        root.getChildren().addAll(amountInputHBoxPane, passiveAmountAndToggle, amountSlider);
+        inputModeToggle = MuSigFixAmountLayout.configure(root, layoutHelper, amountInput, passiveAmount, amountSlider);
     }
 
     @Override

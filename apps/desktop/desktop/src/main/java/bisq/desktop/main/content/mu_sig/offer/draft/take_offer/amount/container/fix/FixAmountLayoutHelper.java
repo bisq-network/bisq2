@@ -17,71 +17,18 @@
 
 package bisq.desktop.main.content.mu_sig.offer.draft.take_offer.amount.container.fix;
 
-import bisq.desktop.components.containers.Spacer;
-import bisq.desktop.main.content.mu_sig.offer.draft.amount_components.MuSigAmountInputFontSizeHelper;
-import javafx.geometry.Bounds;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Region;
-import javafx.scene.text.Text;
-import lombok.extern.slf4j.Slf4j;
-import org.fxmisc.easybind.EasyBind;
-import org.fxmisc.easybind.Subscription;
+import bisq.desktop.main.content.mu_sig.offer.draft.amount_components.fix.SharedFixAmountLayoutHelper;
 
-import java.util.HashSet;
-import java.util.Set;
-
-import static bisq.desktop.main.content.mu_sig.offer.draft.amount_components.MuSigAmountLayoutConstants.PADDING;
-import static bisq.desktop.main.content.mu_sig.offer.draft.amount_components.MuSigAmountLayoutConstants.WIDTH;
-
-@Slf4j
-public class FixAmountLayoutHelper extends HBox {
-    private final MuSigFixAmountModel model;
-    private final Text amount;
-    private double lastSize;
-    private final Set<Subscription> subscriptions = new HashSet<>();
-
+public class FixAmountLayoutHelper extends SharedFixAmountLayoutHelper {
     public FixAmountLayoutHelper(MuSigFixAmountModel model) {
-        super(5);
-        this.model = model;
-
-        setMouseTransparent(true);
-        setMinWidth(WIDTH);
-        setMaxWidth(WIDTH);
-
-        amount = new Text();
-        amount.getStyleClass().add("amount-input-helper");
-
-        Region leftPadding = Spacer.width(PADDING);
-        Region rightPadding = Spacer.width(PADDING);
-        getChildren().addAll(leftPadding, amount, rightPadding);
+        super(model);
     }
 
     void onViewAttached() {
-        amount.textProperty().bind(model.getAmountInputText());
-        // Add 2 px for cursor
-        model.getAmountInputFieldWidth().bind(amount.layoutBoundsProperty()
-                .map(Bounds::getWidth)
-                .map(width -> width + 2));
-
-        subscriptions.add(EasyBind.subscribe(model.getSumOfNumChars(), sumOfNumChars -> {
-            if (sumOfNumChars != null) {
-                updateFontsize(sumOfNumChars.intValue());
-            }
-        }));
+        attach();
     }
 
     void onViewDetached() {
-        subscriptions.forEach(Subscription::unsubscribe);
-        subscriptions.clear();
-        amount.textProperty().unbind();
-        model.getAmountInputFieldWidth().unbind();
-    }
-
-    private void updateFontsize(int length) {
-        double size = MuSigAmountInputFontSizeHelper.computeFontSize(length);
-        if (Math.abs(size - lastSize) > 0.1) {
-            amount.setStyle("-fx-font-size: " + size + "em;");
-            lastSize = size;
-        }
+        detach();
     }
 }

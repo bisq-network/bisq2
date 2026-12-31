@@ -17,22 +17,7 @@
 
 package bisq.desktop.main.content.mu_sig.offer.draft.create_offer.amount_and_price.amount.container.fix;
 
-import bisq.desktop.common.view.Model;
-import javafx.beans.property.BooleanProperty;
-import javafx.beans.property.DoubleProperty;
-import javafx.beans.property.IntegerProperty;
-import javafx.beans.property.SimpleBooleanProperty;
-import javafx.beans.property.SimpleDoubleProperty;
-import javafx.beans.property.SimpleIntegerProperty;
-import javafx.beans.property.SimpleStringProperty;
-import javafx.beans.property.StringProperty;
-import lombok.Getter;
+import bisq.desktop.main.content.mu_sig.offer.draft.amount_components.fix.SharedMuSigFixAmountModel;
 
-@Getter
-public class MuSigFixAmountModel implements Model {
-    private final BooleanProperty isTextInputFocused = new SimpleBooleanProperty();
-    private final IntegerProperty sumOfNumChars = new SimpleIntegerProperty();
-    private final StringProperty amountInputText = new SimpleStringProperty();
-    private final DoubleProperty amountInputFieldWidth = new SimpleDoubleProperty();
-
+public class MuSigFixAmountModel extends SharedMuSigFixAmountModel {
 }
