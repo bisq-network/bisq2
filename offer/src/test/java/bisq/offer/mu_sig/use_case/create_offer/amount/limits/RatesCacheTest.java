@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
 
+import static bisq.offer.mu_sig.use_case.MarketPriceSnapshotStubs.deriveSnapshotFromQuoteStubs;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -36,6 +37,7 @@ public class RatesCacheTest {
         Market usdMarket = MarketRepository.getUSDBitcoinMarket();
         Market eurMarket = new Market("BTC", "EUR", "Bitcoin", "Euro");
         MarketPriceService marketPriceService = mock(MarketPriceService.class);
+        deriveSnapshotFromQuoteStubs(marketPriceService);
         when(marketPriceService.findMarketPriceQuote(usdMarket))
                 .thenReturn(Optional.of(PriceQuote.fromFiatPrice(100_000, "USD")));
         RatesCache ratesCache = new RatesCache();
@@ -54,6 +56,7 @@ public class RatesCacheTest {
     void retentionSpansARateGapWithinTheSameMarket() {
         Market usdMarket = MarketRepository.getUSDBitcoinMarket();
         MarketPriceService marketPriceService = mock(MarketPriceService.class);
+        deriveSnapshotFromQuoteStubs(marketPriceService);
         when(marketPriceService.findMarketPriceQuote(usdMarket))
                 .thenReturn(Optional.of(PriceQuote.fromFiatPrice(100_000, "USD")));
         RatesCache ratesCache = new RatesCache();

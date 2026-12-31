@@ -17,17 +17,24 @@
 
 package bisq.offer.mu_sig.use_case.create_offer.amount.limits;
 
+import bisq.bonded_roles.market_price.MarketPriceService;
 import bisq.common.market.Market;
+import bisq.common.market.MarketRepository;
 import bisq.common.monetary.Fiat;
 import bisq.common.monetary.PriceQuote;
 import bisq.common.monetary.TradeAmount;
 import bisq.offer.mu_sig.use_case.create_offer.amount.limits.TradeAmountLimitUtils.Rates;
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
 import java.util.Optional;
 
+import static bisq.offer.mu_sig.use_case.MarketPriceSnapshotStubs.marketPrice;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class TradeAmountLimitUtilsTest {
     private final Market eurMarket = new Market("BTC", "EUR", "Bitcoin", "Euro");
@@ -86,5 +93,62 @@ public class TradeAmountLimitUtilsTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> TradeAmountLimitUtils.toTradeAmountLimit(rates, eurMarket, eurQuote, tenThousandUsd));
+    }
+
+    @Test
+    void ratesAreReadFromOneSnapshot() {
+        // Each call of the snapshot returns a later update. Both rates must come from the first snapshot, so they
+        // never combine prices of two updates.
+        MarketPriceService marketPriceService = mock(MarketPriceService.class);
+        PriceQuote usdQuote = PriceQuote.fromFiatPrice(100_000, "USD");
+        PriceQuote eurQuote = PriceQuote.fromFiatPrice(90_000, "EUR");
+        when(marketPriceService.getMarketPriceSnapshot()).thenReturn(
+                Map.of(MarketRepository.getUSDBitcoinMarket(), marketPrice(usdQuote),
+                        eurMarket, marketPrice(eurQuote)),
+                Map.of(MarketRepository.getUSDBitcoinMarket(), marketPrice(PriceQuote.fromFiatPrice(120_000, "USD")),
+                        eurMarket, marketPrice(PriceQuote.fromFiatPrice(108_000, "EUR"))));
+        when(marketPriceService.findMarketPriceQuote(MarketRepository.getUSDBitcoinMarket()))
+                .thenReturn(Optional.of(PriceQuote.fromFiatPrice(120_000, "USD")));
+        when(marketPriceService.findMarketPriceQuote(eurMarket))
+                .thenReturn(Optional.of(PriceQuote.fromFiatPrice(108_000, "EUR")));
+
+        Optional<Rates> rates = TradeAmountLimitUtils.findRates(marketPriceService, eurMarket);
+
+        assertEquals(Optional.of(new Rates(usdQuote, Optional.of(eurQuote))), rates);
+    }
+
+    @Test
+    void noRatesWhenAPriceIsMissingOrNotPositiveInTheSnapshot() {
+        MarketPriceService marketPriceService = mock(MarketPriceService.class);
+        when(marketPriceService.getMarketPriceSnapshot()).thenReturn(Map.of(
+                MarketRepository.getUSDBitcoinMarket(), marketPrice(PriceQuote.fromFiatPrice(100_000, "USD"))));
+        assertTrue(TradeAmountLimitUtils.findRates(marketPriceService, eurMarket).isEmpty());
+
+        when(marketPriceService.getMarketPriceSnapshot()).thenReturn(Map.of(
+                MarketRepository.getUSDBitcoinMarket(), marketPrice(PriceQuote.fromFiatPrice(0, "USD")),
+                eurMarket, marketPrice(PriceQuote.fromFiatPrice(90_000, "EUR"))));
+        assertTrue(TradeAmountLimitUtils.findRates(marketPriceService, eurMarket).isEmpty());
+    }
+
+    @Test
+    void ratesOfTheUsdMarketUseItsPriceForBothLegs() {
+        MarketPriceService marketPriceService = mock(MarketPriceService.class);
+        PriceQuote usdQuote = PriceQuote.fromFiatPrice(100_000, "USD");
+        when(marketPriceService.getMarketPriceSnapshot()).thenReturn(Map.of(
+                MarketRepository.getUSDBitcoinMarket(), marketPrice(usdQuote)));
+
+        assertEquals(Optional.of(new Rates(usdQuote, Optional.of(usdQuote))),
+                TradeAmountLimitUtils.findRates(marketPriceService, MarketRepository.getUSDBitcoinMarket()));
+    }
+
+    @Test
+    void ratesOfAMarketWithoutFiatHaveNoFiatRate() {
+        MarketPriceService marketPriceService = mock(MarketPriceService.class);
+        PriceQuote usdQuote = PriceQuote.fromFiatPrice(100_000, "USD");
+        when(marketPriceService.getMarketPriceSnapshot()).thenReturn(Map.of(
+                MarketRepository.getUSDBitcoinMarket(), marketPrice(usdQuote)));
+
+        assertEquals(Optional.of(new Rates(usdQuote, Optional.empty())),
+                TradeAmountLimitUtils.findRates(marketPriceService, MarketRepository.getXmrBtcMarket()));
     }
 }
