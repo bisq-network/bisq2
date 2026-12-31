@@ -178,7 +178,8 @@ public class SellerState3a extends BaseState {
 
             String userName = model.getChannel().getMyUserIdentity().getUserName();
             String btcRailName = paymentRail.name();
-            String proofType = Res.get("bisqEasy.tradeState.info.seller.phase3a.tradeLogMessage.paymentProof." + btcRailName);
+            // English, as the peer translates it
+            String proofType = Res.getEnglish("bisqEasy.tradeState.info.seller.phase3a.tradeLogMessage.paymentProof." + btcRailName);
             if (isValid) {
                 confirmedBtcSent(paymentProof, userName, proofType);
             } else {
