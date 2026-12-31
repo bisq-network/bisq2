@@ -30,7 +30,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.Paint;
 import javafx.scene.shape.Circle;
-import javafx.scene.text.Text;
 import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigInteger;
@@ -59,6 +58,18 @@ public class MarketImageComposition {
             .collect(Collectors.toUnmodifiableSet());
     private static final Map<String, StackPane> MARKET_ICONS_CACHE = new HashMap<>();
     private static final Map<String, StackPane> MARKET_MENU_ICONS_CACHE = new HashMap<>();
+
+    private record LogoConfiguration(
+            String imageIdFormat,
+            String styleClass,
+            double size) {
+    }
+
+    private static final LogoConfiguration MARKET_LOGO =
+            new LogoConfiguration("market-%s", "fiat-code", 32);
+
+    private static final LogoConfiguration MARKET_MENU_LOGO =
+            new LogoConfiguration("%s-menu", "fiat-code-menu", 22);
 
     public static StackPane getMarketIcons(Market market) {
         return getMarketIcons(market, MARKET_ICONS_CACHE, false);
@@ -165,32 +176,39 @@ public class MarketImageComposition {
     }
 
     public static Node createMarketLogo(String marketCode) {
-        return createLogo(marketCode, "market-%s");
+        return createLogo(marketCode, MARKET_LOGO);
     }
 
     public static Node createMarketMenuLogo(String marketCode) {
-        return createLogo(marketCode, "%s-menu");
+        return createLogo(marketCode, MARKET_MENU_LOGO);
     }
 
-    private static Node createLogo(String marketCode, String iconIdFormat) {
+    private static Node createLogo(String marketCode, LogoConfiguration configuration) {
         String market = marketCode.toLowerCase(Locale.ROOT);
-        String iconId = String.format(iconIdFormat, market);
-        return FIAT_MARKETS_WITH_LOGO.contains(market) || CRYPTO_MARKETS_WITH_LOGO.contains(market)
-                ? ImageUtil.getImageViewById(iconId)
-                : createMarketLogoPlaceholder(marketCode);
+        String iconId = String.format(configuration.imageIdFormat(), market);
+
+        if (FIAT_MARKETS_WITH_LOGO.contains(market) || CRYPTO_MARKETS_WITH_LOGO.contains(market)) {
+            return ImageUtil.getImageViewById(iconId);
+        }
+
+        return createMarketLogoPlaceholder(marketCode, configuration);
     }
 
-    private static Label createMarketLogoPlaceholder(String marketCode) {
-        Circle circle = new Circle(16);
+    private static Label createMarketLogoPlaceholder(String marketCode, LogoConfiguration configuration) {
+        double radius = configuration.size() / 2;
+
+        Circle circle = new Circle(radius);
         circle.setFill(Paint.valueOf("#FF0000"));
         circle.setEffect(createColorAdjust(marketCode));
 
-        Text text = new Text(marketCode.substring(0, Math.min(3, marketCode.length())).toUpperCase());
-        Label label = new Label(text.getText(), new Circle(16, Color.TRANSPARENT));
-        label.getStyleClass().add("fiat-code");
+        String text = marketCode.substring(0, Math.min(3, marketCode.length())).toUpperCase();
+
+        Label label = new Label(text, new Circle(radius, Color.TRANSPARENT));
+        label.getStyleClass().add(configuration.styleClass());
         label.setAlignment(Pos.CENTER);
         label.setGraphic(circle);
         label.setContentDisplay(ContentDisplay.CENTER);
+
         return label;
     }
 

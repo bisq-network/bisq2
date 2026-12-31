@@ -24,11 +24,19 @@
     -fx-font-family: "IBM Plex Sans";
 }
 
-.fiat-code > .text {
-    -fx-font-size: 12;
+.fiat-code > .text,
+.fiat-code-menu > .text {
     -fx-fill: -bisq-white !important;
     -fx-text-fill: -bisq-white !important;
     -fx-font-family: "IBM Plex Sans SemiBold";
+}
+
+.fiat-code > .text {
+    -fx-font-size: 12;
+}
+
+.fiat-code-menu > .text {
+    -fx-font-size: 9;
 }
 
 .fiat-symbol {
