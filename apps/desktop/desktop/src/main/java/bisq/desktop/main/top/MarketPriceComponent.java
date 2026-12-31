@@ -178,7 +178,7 @@ public class MarketPriceComponent {
     public static class View extends bisq.desktop.common.view.View<VBox, Model, Controller> {
         private static final double LIST_MENU_CELL_HEIGHT = 50;
         private static final double LIST_MENU_WIDTH = 290;
-        private static final Map<String, StackPane> MARKET_IMAGE_CACHE = new HashMap<>();
+        private final Map<String, StackPane> marketImageCache = new HashMap<>();
 
         private final Label codes, price;
         private final ProgressBarWithLabel progressBarWithLabel;
@@ -281,6 +281,7 @@ public class MarketPriceComponent {
         }
 
         private void configTableView() {
+            listMenu.getTableView().setPlaceholderText(Res.get("component.marketPrice.noResults"));
             listMenu.getTableView().getColumns().add(new BisqTableColumn.Builder<ListItem>()
                     .left()
                     .setCellFactory(getListCell())
@@ -289,10 +290,9 @@ public class MarketPriceComponent {
 
         private Callback<TableColumn<ListItem, ListItem>, TableCell<ListItem, ListItem>> getListCell() {
             return column -> new TableCell<>() {
-                private final Label price, codes;
+                private final Label codes, price, staleIcon;
                 private final HBox hBox = new HBox(10);
                 private final Tooltip tooltip;
-                private final Label staleIcon;
 
                 {
                     setCursor(Cursor.HAND);
@@ -324,12 +324,10 @@ public class MarketPriceComponent {
                     if (item != null && !empty) {
                         price.setText(item.price);
                         codes.setText(item.codes);
-
-                        StackPane marketsImage = MarketImageComposition.getMarketMenuIcons(item.market, MARKET_IMAGE_CACHE);
+                        StackPane marketsImage = MarketImageComposition.getMarketMenuIcons(item.market, marketImageCache);
                         marketsImage.setCache(true);
                         marketsImage.setCacheHint(CacheHint.SPEED);
                         codes.setGraphic(marketsImage);
-
                         boolean isStale = item.isStale();
                         staleIcon.setVisible(isStale);
                         tooltip.setText(item.getTooltipText());
@@ -337,6 +335,7 @@ public class MarketPriceComponent {
                         setOnMouseClicked(e -> controller.onSelected(item));
                         setGraphic(hBox);
                     } else {
+                        codes.setGraphic(null);
                         Tooltip.uninstall(hBox, tooltip);
                         setOnMouseClicked(null);
                         setGraphic(null);
