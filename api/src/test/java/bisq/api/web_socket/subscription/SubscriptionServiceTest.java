@@ -23,6 +23,8 @@ import bisq.api.access.permissions.PermissionService;
 import bisq.api.access.permissions.PermissionSet;
 import bisq.api.access.persistence.ApiAccessStoreService;
 import bisq.api.offerbook.RecordedOfferItems;
+import bisq.api.web_socket.WebSocketConnectionHandler;
+import bisq.api.web_socket.rest_api_proxy.WebSocketRestApiService;
 import bisq.api.web_socket.domain.BaseWebSocketService;
 import bisq.api.web_socket.domain.OpenTradeItemsService;
 import bisq.api.web_socket.domain.market_price.MarketPriceWebSocketService;
@@ -56,12 +58,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.doAnswer;
@@ -106,6 +112,69 @@ class SubscriptionServiceTest {
         service.onMessage(requestJson, webSocket);
 
         assertThat(getSubscriberRepository(service).findSubscribers(Topic.ALERT_NOTIFICATIONS)).isEmpty();
+    }
+
+    @Test
+    void disconnectCompletesWhileInitialSnapshotSendIsBlocked() throws Exception {
+        SubscriptionService service = subscriptionService(mock(PermissionService.class), false);
+        WebSocketConnectionHandler handler = new WebSocketConnectionHandler(service, mock(WebSocketRestApiService.class),
+                clientId -> true, sessionId -> true);
+        WebSocket socket = authenticatedWebSocket(new ArrayList<>());
+        CountDownLatch sending = new CountDownLatch(1);
+        CountDownLatch resume = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            sending.countDown();
+            resume.await();
+            return ReadyFutureImpl.create(null);
+        }).when(socket).send(anyString());
+
+        try {
+            handler.onConnect(socket);
+            handler.onMessage(socket, subscriptionJson("request-1", "NETWORK_INFO", null));
+            assertThat(sending.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(getSubscriberRepository(service).findSubscribers(socket)).hasSize(1);
+            CompletableFuture.runAsync(() -> handler.disconnectClient("client-1")).get(5, TimeUnit.SECONDS);
+            assertThat(getSubscriberRepository(service).findSubscribers(socket)).isEmpty();
+        } finally {
+            resume.countDown();
+            handler.shutdown();
+        }
+    }
+
+    @Test
+    void sessionCleanupDuringValidationPreventsRegistrationAndSnapshot() throws Exception {
+        SubscriptionService service = subscriptionService(mock(PermissionService.class), false);
+        List<String> sent = new ArrayList<>();
+        WebSocket socket = authenticatedWebSocket(sent);
+        NetworkInfoWebSocketService topic = mock(NetworkInfoWebSocketService.class);
+        doAnswer(invocation -> {
+            service.onConnectionClosed(socket);
+            return null;
+        }).when(topic).validate(any());
+        replaceWebSocketService(service, "networkInfoWebSocketService", topic);
+
+        service.onMessage(subscriptionJson("request-1", "NETWORK_INFO", null), socket);
+
+        assertThat(getSubscriberRepository(service).findSubscribers(socket)).isEmpty();
+        assertThat(sent).isEmpty();
+    }
+
+    @Test
+    void sessionCleanupDuringSnapshotPreparationSuppressesTheSend() throws Exception {
+        SubscriptionService service = subscriptionService(mock(PermissionService.class), false);
+        List<String> sent = new ArrayList<>();
+        WebSocket socket = authenticatedWebSocket(sent);
+        NetworkInfoWebSocketService topic = mock(NetworkInfoWebSocketService.class);
+        when(topic.getJsonPayload(Optional.empty())).thenAnswer(invocation -> {
+            service.onConnectionClosed(socket);
+            return Optional.of("snapshot");
+        });
+        replaceWebSocketService(service, "networkInfoWebSocketService", topic);
+
+        service.onMessage(subscriptionJson("request-1", "NETWORK_INFO", null), socket);
+
+        assertThat(getSubscriberRepository(service).findSubscribers(socket)).isEmpty();
+        assertThat(sent).isEmpty();
     }
 
     @Test

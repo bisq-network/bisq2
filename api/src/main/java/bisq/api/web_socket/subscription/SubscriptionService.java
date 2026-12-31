@@ -224,7 +224,11 @@ public class SubscriptionService implements Service {
                     try {
                         webSocketService.validate(request);
                         Optional<String> canonicalParameter = webSocketService.canonicalizeParameter(StringUtils.toOptional(request.getParameter()));
-                        subscriber = subscriberRepository.add(request, canonicalParameter, webSocket);
+                        Optional<Subscriber> added = subscriberRepository.addIfOpen(request, canonicalParameter, webSocket);
+                        if (added.isEmpty()) {
+                            return;
+                        }
+                        subscriber = added.get();
                         // The check above and this add are not one operation. A revocation in between
                         // removes the grant and closes the socket, but closing only moves a Grizzly
                         // socket to CLOSING: until the close frame is flushed it still accepts sends
@@ -241,6 +245,11 @@ public class SubscriptionService implements Service {
                             return;
                         }
                         Optional<String> jsonPayload = webSocketService.getJsonPayload(canonicalParameter);
+                        // Cleanup can finish while the snapshot is being built. Once admitted here,
+                        // the send can finish independently of any later cleanup.
+                        if (subscriberRepository.isConnectionClosed(webSocket)) {
+                            return;
+                        }
                         if (jsonPayload.isPresent()) {
                             sendSubscriptionResponse(webSocket, request.getRequestId(), jsonPayload.get(), null);
                         } else {
